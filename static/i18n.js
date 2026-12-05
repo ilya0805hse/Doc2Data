@@ -27,6 +27,10 @@ const russianMessages = new Map(Object.entries({
   "Attach documents": "Прикрепить документы",
   "Choose a model": "Выбрать модель",
   "Output mode": "Режим формирования таблицы",
+  "Passages consulted": "Просмотренные фрагменты",
+  "Resize column {0}": "Изменить ширину столбца «{0}»",
+  "Drag to resize or use the arrow keys.": "Перетащите границу или воспользуйтесь клавишами со стрелками.",
+  "Answer complete": "Ответ готов",
   "Vibing": "Свободный",
   "Mixed": "Смешанный",
   "Strict": "Строгий",
@@ -544,6 +548,8 @@ function activityDetail({title, detail}) {
             return detail.replace(/^(\d+) passages across (\d+) selected documents · local lexical RAG$/, 'Фрагментов: $1 · документов: $2 · локальный лексический RAG');
         case 'Read source document':
             return detail.replace(/ · chunks (\d+–\d+)$/, ' · фрагменты $1');
+        case 'Answer complete':
+            return detail.replace(/^(\d+) passages consulted$/, 'Просмотрено фрагментов: $1');
         case 'Extraction complete':
             return detail.replace(/^(\d+) rows · (\d+) source references$/, 'Строк: $1 · ссылок на источники: $2');
         case 'Visual evidence ready':

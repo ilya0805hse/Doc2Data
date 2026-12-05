@@ -159,3 +159,38 @@
  .composer-controls{align-items:flex-end}
  #output-modes .button{padding-inline:6px}
 }
+
+.plain-answer { overflow-wrap: anywhere; }
+.plain-answer > :first-child { margin-top: 0; }
+.plain-answer > :last-child { margin-bottom: 0; }
+.plain-answer pre, .answer-table-scroll { max-width: 100%; overflow-x: auto; }
+.plain-answer pre { padding: .75rem; border: 1px solid currentColor; border-radius: .4rem; }
+.plain-answer table { border-collapse: collapse; width: max-content; min-width: 100%; }
+.plain-answer th, .plain-answer td { border: 1px solid; padding: .35rem .65rem; text-align: left; vertical-align: top; }
+.answer-reference { vertical-align: baseline; padding: 0 .35em; }
+.answer-sources > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+
+.output-table .resizable-column { padding-right: 20px; }
+.column-resizer {
+ position: absolute;
+ inset: 0 0 0 auto;
+ width: 15px;
+ cursor: col-resize;
+ touch-action: none;
+ user-select: none;
+}
+.column-resizer::after {
+ content: "";
+ position: absolute;
+ inset: 8px 5px;
+ border-right: 1px solid #666;
+}
+.column-resizer:hover::after,
+.column-resizer.dragging::after,
+.column-resizer:focus-visible::after { border-color: var(--blue); }
+.column-resizer:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.output-table.has-column-widths { table-layout: fixed; }
+.output-table.has-column-widths th { white-space: normal; overflow-wrap: anywhere; }
+.output-table.has-column-widths .cell-button > span:first-child { min-width: 0; max-width: none; }
+.output-table.has-column-widths .cell-button { gap: 6px; }
+.output-table.has-column-widths .null-cell { overflow-wrap: anywhere; }

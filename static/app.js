@@ -71,7 +71,147 @@ function refreshActivityTimers(){
 }
 function activityHTML(turn){let events=turn.events?.length?turn.events:turn.result?.events||[];if(!events.length&&turn.status!=='running')return '';const status=turn.status;return `<div class="activity-frame"><details class="activity-block" ${status==='running'?'open':''}><summary>${statusIcon(status)}${status==='running'?t("Agent is working"):status==='error'?t("Run failed"):t("{0} steps completed", events.length)}</summary><div class="activity-list">${events.map((e,i)=>{let st=e.status||((e.title==='Run ended')?'error':'complete');if(status!=='running'&&st==='running')st=status==='error'?'error':'complete';return `<div class="activity-item">${statusIcon(st)}<div><strong>${esc(t(e.title))}</strong><small>${esc(activityDetail(e))}</small></div></div>`}).join('')}</div></details>${activityTimerHTML(turn)}</div>`}
 function cellRefs(row,j){return row.cell_references?.[j]||row.references||[]}
-function outputHTML(turn){const r=turn.result;if(!r?.columns)return '';const tab=state.tabs[turn.id]||'table',refs=Object.keys(r.references||{}),legacy=r.rows.some(row=>!row.cell_references);let content='';if(tab==='table'){content=`<div class="output-scroll"><table class="output-table"><thead><tr><th>#</th>${r.columns.map((c,j)=>`<th>${esc(c)}${r.output_mode==='mixed'&&j>=r.output_template.columns.length?` <small class="output-origin">${t("Added")}</small>`:''}</th>`).join('')}</tr></thead><tbody>${r.rows.map((row,i)=>`<tr><td class="row-number">${i+1}${r.output_mode==='mixed'&&r.output_template.rows.length&&i>=r.output_template.rows.length?` <small class="output-origin">${t("Added")}</small>`:''}</td>${row.values.map((v,j)=>{const cr=cellRefs(row,j).filter(ref=>r.references[ref]);const fixed=r.output_template?.rows[i]?.[j]!=null;return `<td>${fixed?`<span class="null-cell">${esc(v)} <small class="output-origin">${t("Provided")}</small></span>`:v===null?`<span class="null-cell" title="${t("Not found in selected sources")}">—</span>`:cr.length?`<button class="cell-button ${state.evidence?.turn===turn.id&&state.evidence.row===i&&state.evidence.col===j?'selected':''}" data-cell-run="${esc(turn.id)}" data-row="${i}" data-col="${j}" title="${row.cell_references?t("View cell evidence"):t("View legacy row evidence")}"><span>${esc(v)}</span><span class="citation-number">${refs.indexOf(cr[0])+1}${cr.length>1?' +'+(cr.length-1):''}</span></button>`:`<span class="null-cell">${t("{0} · no source", esc(v))}</span>`}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`}else if(tab==='json'){content=`<pre class="json-output">${esc(JSON.stringify(r,null,2))}</pre>`}else{content=`<div class="output-scroll">${refs.map((ref,i)=>{const source=r.references[ref];return `<article class="reference-card"><h4>${i+1}. ${esc(source.document)} · ${esc(sourceLocation(source.location))}</h4><button class="button" data-source-run="${esc(turn.id)}" data-ref="${esc(ref)}">${t("View evidence ↗")}</button><p>${esc(source.text)}</p></article>`}).join('')}</div>`}return `<div class="output-card"><div class="output-toolbar"><div class="output-tabs">${['table','json','references'].map(key=>`<button class="output-tab ${key===tab?'active':''}" data-tab-run="${esc(turn.id)}" data-tab="${key}">${{table:t("Table"),json:'JSON',references:t("Sources")}[key]}</button>`).join('')}</div><button class="button" data-export="${esc(turn.id)}">${icon('download')}${t("Export")}</button></div>${content}<div class="output-footer"><span>${t("{0} rows · {1} columns", r.rows.length, r.columns.length)}</span><span>${t("Click a value to inspect its source ↗")}</span></div>${legacy?`<div class="legacy-note">${t("Earlier extraction · citations are row-level. Run again to generate precise citations for each cell.")}</div>`:''}</div>`}
+function renderAnswerMarkdown(markdown, renderCitation){
+ const inlinePattern=/`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\[(\d+)\]/g;
+ function inline(line){
+  let html='',end=0;
+  for(const token of line.matchAll(inlinePattern)){
+   const [literal,code,bold,altBold,italics,altItalics,link,url,citation]=token;
+   html+=esc(line.slice(end,token.index));
+   if(code)html+=`<code>${esc(code)}</code>`;
+   else if(bold||altBold)html+=`<strong>${inline(bold||altBold)}</strong>`;
+   else if(italics||altItalics)html+=`<em>${inline(italics||altItalics)}</em>`;
+   else if(link)html+=`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`;
+   else html+=renderCitation(citation,literal);
+   end=token.index+literal.length;
+  }
+  return html+esc(line.slice(end));
+ }
+ const cells=line=>line.trim().replace(/^\||(?<!\\)\|$/g,'').split(/(?<!\\)\|/).map(cell=>cell.trim().replace(/\\\|/g,'|'));
+ const listItem=/^\s*(?:([-+*])|(\d+)\.)\s+(.+)$/;
+ const lines=markdown.replace(/\r\n?/g,'\n').split('\n');
+ const blocks=[],paragraph=[];
+ const flush=()=>{if(paragraph.length)blocks.push(`<p>${paragraph.splice(0).map(inline).join('<br>')}</p>`)};
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  const heading=line.match(/^\s*(#{1,6})\s+(.+)$/);
+  const item=line.match(listItem);
+  const fence=line.match(/^\s*(`{3,}|~{3,})/);
+  const headers=line.includes('|')?cells(line):[];
+  const separator=lines[i+1]?.includes('|')?cells(lines[i+1]):[];
+  if(fence){
+   flush();
+   const code=[], closing=new RegExp('^\\s*'+fence[1][0]+'{'+fence[1].length+',}\\s*$');
+   while(++i<lines.length&&!closing.test(lines[i]))code.push(lines[i]);
+   blocks.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+  }else if(headers.length&&headers.length===separator.length&&separator.every(cell=>/^:?-{3,}:?$/.test(cell))){
+   flush();
+   const rows=[];
+   i++;
+   while(lines[i+1]?.includes('|')&&lines[i+1].trim()){
+    const row=cells(lines[++i]);
+    rows.push(`<tr>${headers.map((_,j)=>`<td>${inline(row[j]||'')}</td>`).join('')}</tr>`);
+   }
+   blocks.push(`<div class="answer-table-scroll"><table><thead><tr>${headers.map(cell=>`<th scope="col">${inline(cell)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
+  }else if(heading){
+   flush();
+   const level=heading[1].length;
+   blocks.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+  }else if(item){
+   flush();
+   const tag=item[2]?'ol':'ul',items=[item[3]];
+   while(i+1<lines.length){
+    const next=lines[i+1].match(listItem);
+    if(!next||Boolean(next[2])!==Boolean(item[2]))break;
+    items.push(next[3]);
+    i++;
+   }
+   const start=item[2]?` start="${esc(item[2])}"`:'';
+   blocks.push(`<${tag}${start}>${items.map(value=>`<li>${inline(value)}</li>`).join('')}</${tag}>`);
+  }else if(!line.trim())flush();
+  else paragraph.push(line);
+ }
+ flush();
+ return blocks.join('');
+}
+function answerHTML(turn){
+ const {answer,references={}}=turn.result;
+ const sourceButton=(ref,label)=>`<button type="button" class="button answer-reference" data-source-run="${esc(turn.id)}" data-ref="${esc(ref)}">${esc(label)}</button>`;
+ const body=renderAnswerMarkdown(answer,(ref,label)=>Object.hasOwn(references,ref)?sourceButton(ref,label):esc(label));
+ const sources=Object.entries(references).map(([ref,source])=>sourceButton(ref,`[${ref}] ${source.document} · ${sourceLocation(source.location)}`)).join('');
+ return `<div class="assistant-summary plain-answer">${body}</div>${sources?`<details class="answer-sources"><summary>${t("Passages consulted")}</summary><div>${sources}</div></details>`:''}`;
+}
+const outputTableLayouts=new Map();
+const minOutputColumnWidth=100, maxOutputColumnWidth=2400;
+
+function saveOutputTableScroll(conversation) {
+ for(const table of conversation.querySelectorAll('[data-resize-run]')){
+  const layout=outputTableLayouts.get(table.dataset.resizeRun);
+  if(layout)layout.scrollLeft=table.parentElement.scrollLeft;
+ }
+}
+
+function bindOutputColumnResizers(table) {
+ const run=table.dataset.resizeRun;
+ const headers=[...table.tHead.rows[0].cells];
+ const columns=[...table.querySelectorAll('col')];
+ const handles=[...table.querySelectorAll('.column-resizer')];
+ let layout=outputTableLayouts.get(run);
+ let drag=null;
+
+ function applyWidths() {
+  const {widths}=layout;
+  table.classList.add('has-column-widths');
+  table.style.width=`${widths.reduce((sum,width)=>sum+width,0)}px`;
+  columns.forEach((column,i)=>{column.style.width=`${widths[i]}px`});
+  handles.forEach((handle,i)=>{handle.setAttribute('aria-valuenow',Math.round(widths[i+1]));});
+ }
+
+ function resize(index,width) {
+  if(!layout){
+   layout={widths:headers.map(header=>header.getBoundingClientRect().width),scrollLeft:table.parentElement.scrollLeft};
+   outputTableLayouts.set(run,layout);
+  }
+  layout.widths[index]=Math.max(minOutputColumnWidth,Math.min(maxOutputColumnWidth,width));
+  applyWidths();
+ }
+
+ if(layout){
+  applyWidths();
+  table.parentElement.scrollLeft=layout.scrollLeft;
+ }
+
+ handles.forEach((handle,i)=>{
+  const index=i+1, header=headers[index];
+  handle.setAttribute('aria-valuemin',minOutputColumnWidth);
+  handle.setAttribute('aria-valuemax',maxOutputColumnWidth);
+  handle.onfocus=()=>handle.setAttribute('aria-valuenow',Math.round(header.getBoundingClientRect().width));
+  handle.onpointerdown=event=>{
+   if(drag||event.button!==0||!event.isPrimary)return;
+   event.preventDefault();
+   handle.focus({preventScroll:true});
+   drag={pointerId:event.pointerId,x:event.clientX,width:header.getBoundingClientRect().width};
+   handle.setPointerCapture(event.pointerId);
+   handle.classList.add('dragging');
+  };
+  handle.onpointermove=event=>{
+   if(drag?.pointerId!==event.pointerId)return;
+   if(event.clientX===drag.x&&!layout)return;
+   resize(index,drag.width+event.clientX-drag.x);
+  };
+  handle.onlostpointercapture=()=>{
+   drag=null;
+   handle.classList.remove('dragging');
+  };
+  handle.onkeydown=event=>{
+   if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+   event.preventDefault();
+   const step=event.shiftKey?40:10;
+   resize(index,header.getBoundingClientRect().width+(event.key==='ArrowRight'?step:-step));
+  };
+ });
+}
+function outputHTML(turn){const r=turn.result;if(typeof r?.answer==='string')return answerHTML(turn);if(!r?.columns)return '';const tab=state.tabs[turn.id]||'table',refs=Object.keys(r.references||{}),legacy=r.rows.some(row=>!row.cell_references);let content='';if(tab==='table'){content=`<div class="output-scroll"><table class="output-table" data-resize-run="${esc(turn.id)}"><colgroup><col>${r.columns.map(()=>'<col>').join('')}</colgroup><thead><tr><th>#</th>${r.columns.map((c,j)=>`<th class="resizable-column">${esc(c)}${r.output_mode==='mixed'&&j>=r.output_template.columns.length?` <small class="output-origin">${t("Added")}</small>`:''}<span class="column-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-label="${esc(t("Resize column {0}", c))}" title="${t("Drag to resize or use the arrow keys.")}"></span></th>`).join('')}</tr></thead><tbody>${r.rows.map((row,i)=>`<tr><td class="row-number">${i+1}${r.output_mode==='mixed'&&r.output_template.rows.length&&i>=r.output_template.rows.length?` <small class="output-origin">${t("Added")}</small>`:''}</td>${row.values.map((v,j)=>{const cr=cellRefs(row,j).filter(ref=>r.references[ref]);const fixed=r.output_template?.rows[i]?.[j]!=null;return `<td>${fixed?`<span class="null-cell">${esc(v)} <small class="output-origin">${t("Provided")}</small></span>`:v===null?`<span class="null-cell" title="${t("Not found in selected sources")}">—</span>`:cr.length?`<button class="cell-button ${state.evidence?.turn===turn.id&&state.evidence.row===i&&state.evidence.col===j?'selected':''}" data-cell-run="${esc(turn.id)}" data-row="${i}" data-col="${j}" title="${row.cell_references?t("View cell evidence"):t("View legacy row evidence")}"><span>${esc(v)}</span><span class="citation-number">${refs.indexOf(cr[0])+1}${cr.length>1?' +'+(cr.length-1):''}</span></button>`:`<span class="null-cell">${t("{0} · no source", esc(v))}</span>`}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`}else if(tab==='json'){content=`<pre class="json-output">${esc(JSON.stringify(r,null,2))}</pre>`}else{content=`<div class="output-scroll">${refs.map((ref,i)=>{const source=r.references[ref];return `<article class="reference-card"><h4>${i+1}. ${esc(source.document)} · ${esc(sourceLocation(source.location))}</h4><button class="button" data-source-run="${esc(turn.id)}" data-ref="${esc(ref)}">${t("View evidence ↗")}</button><p>${esc(source.text)}</p></article>`}).join('')}</div>`}return `<div class="output-card"><div class="output-toolbar"><div class="output-tabs">${['table','json','references'].map(key=>`<button class="output-tab ${key===tab?'active':''}" data-tab-run="${esc(turn.id)}" data-tab="${key}">${{table:t("Table"),json:'JSON',references:t("Sources")}[key]}</button>`).join('')}</div><button class="button" data-export="${esc(turn.id)}">${icon('download')}${t("Export")}</button></div>${content}<div class="output-footer"><span>${t("{0} rows · {1} columns", r.rows.length, r.columns.length)}</span><span>${t("Click a value to inspect its source ↗")}</span></div>${legacy?`<div class="legacy-note">${t("Earlier extraction · citations are row-level. Run again to generate precise citations for each cell.")}</div>`:''}</div>`}
 // Preserve each activity panel across polling renders, including collapsed panels.
 function captureActivityState(container){
  const panels=new Map();
@@ -101,7 +241,7 @@ function restoreActivityState(container,panels){
   restore();
  });
 }
-function renderConversation(){const el=$('#conversation'),nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<100,oldScroll=el.scrollTop;const activityState=captureActivityState(el);el.innerHTML=state.turns.length?state.turns.map(turn=>`<section class="turn" data-id="${esc(turn.id)}"><div class="user-message">${esc(turn.prompt||turn.title)}</div><div class="assistant-label">${icon('sparkles')}${t("Extraction agent")}<small>${esc(turn.result?.model||'')}</small></div>${activityHTML(turn)}${turn.status==='error'?`<div class="error-message">${esc(turn.error?diagnosticText(turn.error):t("This extraction could not finish."))}</div>`:''}${turn.result?.summary?`<p class="assistant-summary">${esc(turn.result.summary)}</p>`:''}${outputHTML(turn)}</section>`).join(''):`<section class="welcome"><div class="welcome-symbol">${icon('chat')}</div><h2>${t("Your documents. A conversation.")}</h2><p>${t("Ask a question, extract a table, or compare your sources.")}<br>${t("The agent does the work. You can inspect every answer.")}</p><div class="welcome-prompts"><button data-prompt="${t("Extract the key financial metrics from the selected documents. Cite each value separately.")}">${t("Extract financial data")} <span>↗</span></button><button data-prompt="${t("Compare the selected documents and show differences in a table, with a source for each cell.")}">${t("Compare documents")} <span>↗</span></button><button data-prompt="${t("Extract key parties, dates, and obligations from these contracts, with citations for each cell.")}">${t("Find contract terms")} <span>↗</span></button></div></section>`;restoreActivityState(el,activityState);refreshActivityTimers();$$('[data-prompt]').forEach(b=>b.onclick=()=>{$('#prompt').value=b.dataset.prompt;$('#prompt').focus();saveDraft()});$$('[data-tab-run]').forEach(b=>b.onclick=()=>{state.tabs[b.dataset.tabRun]=b.dataset.tab;renderConversation()});$$('[data-cell-run]').forEach(b=>b.onclick=()=>selectCell(b.dataset.cellRun,Number(b.dataset.row),Number(b.dataset.col)));$$('[data-source-run]').forEach(b=>b.onclick=()=>selectSource(b.dataset.sourceRun,b.dataset.ref));$$('[data-export]').forEach(b=>b.onclick=()=>exportTurn(b.dataset.export));el.scrollTop=nearBottom?el.scrollHeight:oldScroll;updateComposer()}
+function renderConversation(){const el=$('#conversation'),nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<100,oldScroll=el.scrollTop;const activityState=captureActivityState(el);saveOutputTableScroll(el);el.innerHTML=state.turns.length?state.turns.map(turn=>`<section class="turn" data-id="${esc(turn.id)}"><div class="user-message">${esc(turn.prompt||turn.title)}</div><div class="assistant-label">${icon('sparkles')}${t("Extraction agent")}<small>${esc(turn.result?.model||'')}</small></div>${activityHTML(turn)}${turn.status==='error'?`<div class="error-message">${esc(turn.error?diagnosticText(turn.error):t("This extraction could not finish."))}</div>`:''}${turn.result?.summary?`<p class="assistant-summary">${esc(turn.result.summary)}</p>`:''}${outputHTML(turn)}</section>`).join(''):`<section class="welcome"><div class="welcome-symbol">${icon('chat')}</div><h2>${t("Your documents. A conversation.")}</h2><p>${t("Ask a question, extract a table, or compare your sources.")}<br>${t("The agent does the work. You can inspect every answer.")}</p><div class="welcome-prompts"><button data-prompt="${t("Extract the key financial metrics from the selected documents. Cite each value separately.")}">${t("Extract financial data")} <span>↗</span></button><button data-prompt="${t("Compare the selected documents and show differences in a table, with a source for each cell.")}">${t("Compare documents")} <span>↗</span></button><button data-prompt="${t("Extract key parties, dates, and obligations from these contracts, with citations for each cell.")}">${t("Find contract terms")} <span>↗</span></button></div></section>`;restoreActivityState(el,activityState);el.querySelectorAll('[data-resize-run]').forEach(bindOutputColumnResizers);refreshActivityTimers();$$('[data-prompt]').forEach(b=>b.onclick=()=>{$('#prompt').value=b.dataset.prompt;$('#prompt').focus();saveDraft()});$$('[data-tab-run]').forEach(b=>b.onclick=()=>{state.tabs[b.dataset.tabRun]=b.dataset.tab;renderConversation()});$$('[data-cell-run]').forEach(b=>b.onclick=()=>selectCell(b.dataset.cellRun,Number(b.dataset.row),Number(b.dataset.col)));$$('[data-source-run]').forEach(b=>b.onclick=()=>selectSource(b.dataset.sourceRun,b.dataset.ref));$$('[data-export]').forEach(b=>b.onclick=()=>exportTurn(b.dataset.export));el.scrollTop=nearBottom?el.scrollHeight:oldScroll;updateComposer()}
 async function loadWorkspaces(){state.workspaces=await api('workspaces');renderWorkspaceList()}
 async function switchWorkspace(wid){state.visualSelections=[];saveDraft();clearTimeout(pollTimer);const version=++loadVersion;state.workspaceId=wid||null;state.sessionId=null;state.turns=[];state.docs=[];state.sessions=[];state.selected=new Set();clearEvidence();renderWorkspaceList();renderSessions();renderDocs();renderConversation();$('#prompt').value='';if(!wid)return;localStorage.setItem('workspace',wid);try{const [docs,sessions]=await Promise.all([api('documents?workspace_id='+encodeURIComponent(wid)),api('sessions?workspace_id='+encodeURIComponent(wid))]);if(version!==loadVersion)return;state.docs=docs;state.sessions=sessions;state.selected=new Set(docs.map(d=>d.id));renderDocs();renderSessions();const last=localStorage.getItem('session:'+wid);if(sessions.length)await switchSession(sessions.some(s=>s.id===last)?last:sessions[0].id)}catch(e){toast(e.message)}}
 async function switchSession(sid){state.visualSelections=[];saveDraft();clearTimeout(pollTimer);const version=++loadVersion;state.sessionId=sid;state.turns=[];clearEvidence();localStorage.setItem('session:'+state.workspaceId,sid);$('#prompt').value=localStorage.getItem('draft:'+sid)||'';renderSessions();renderConversation();try{const turns=await api('runs?session_id='+encodeURIComponent(sid));if(version!==loadVersion)return;state.turns=turns;renderConversation();$('#conversation').scrollTop=$('#conversation').scrollHeight;schedulePoll()}catch(e){toast(e.message)}}
@@ -376,9 +516,16 @@ function openOutputEditor(){
  };
  $('#template-cancel').onclick=()=>$('#modal').close();
  $('#template-save').onclick=()=>{
+  if(key!==outputDraftKey()){$('#modal').close();return}
+  if(draft.mode==='mixed'&&columns.every(name=>!name.trim())&&rows.every(row=>row.every(value=>!value))){
+   outputDrafts.set(key,{mode:draft.mode,table:null});
+   clearStaleCloudConfirmation();
+   $('#modal').close();
+   $('#edit-output-table').focus();
+   return;
+  }
   if(columns.some(name=>!name.trim())){status.textContent=t("Enter a name for every column.");return}
   if(new Set(columns.map(name=>name.trim().toLowerCase())).size!==columns.length){status.textContent=t("Use a different name for every column.");return}
-  if(key!==outputDraftKey()){$('#modal').close();return}
   outputDrafts.set(key,{mode:draft.mode,table:{columns,rows}});
   clearStaleCloudConfirmation();
   $('#modal').close();
@@ -424,7 +571,7 @@ function showCloudConfirmation(request,targets,focus=true){
 async function submitExtraction(confirmedRemoteTargets){
  if(submittingRun)return;
  const request=extractionRequest(), draft=outputDraft();
- if(request.output_mode!=='vibing'&&!request.output_template){openOutputEditor();return}
+ if(request.output_mode==='strict'&&!request.output_template){openOutputEditor();return}
  if(!request.prompt&&!request.output_template){toast(t("Describe what you want to extract."));return}
  if(!request.document_ids.length){toast(t("Add and select documents in the left panel first."));return}
  submittingRun=true;
@@ -472,7 +619,7 @@ function renderEvidenceContext(){const e=state.evidence,s=e.result.references[e.
 function openEvidenceReference(ref,refresh=false){
  const evidence=state.evidence;
  if(!refresh){evidence.pdfPage=null;evidence.pdfZoom=100;showEvidencePane()}
- evidence.ref=ref;renderEvidenceContext();const source=state.evidence.result.references[ref],values=state.evidence.value===null?[]:[state.evidence.value];if(source.asset_id)openVisualSource(source,ref);else if(source.document.toLowerCase().endsWith('.pdf'))openPdfSource(source,ref,values,evidence.pdfPage);else openTextSource(source,ref,values[0])}
+ evidence.ref=ref;renderEvidenceContext();const source=state.evidence.result.references[ref],values=state.evidence.value===null?[]:[state.evidence.value];const sourceRef=source.reference||ref;if(source.asset_id)openVisualSource(source,sourceRef);else if(source.document.toLowerCase().endsWith('.pdf'))openPdfSource(source,sourceRef,values,evidence.pdfPage);else openTextSource(source,sourceRef,values[0])}
 async function openTextSource(source,ref,value){const token=++pdfViewerToken;$('#evidence-body').innerHTML=`<div class="empty-state">${t("Opening source document…")}</div>`;try{const doc=await api('documents/'+encodeURIComponent(source.document_id||ref.split(':')[0]));if(token!==pdfViewerToken)return;$('#evidence-body').innerHTML=`<div class="pdf-caption">${t("Indexed document view · original paragraph or spreadsheet row")}</div><div class="source-text-document">${doc.chunks.map(c=>{const cited=c.id===(source.id||ref.split(':')[1]);let text=esc(c.text);if(cited&&value!==undefined&&value!==null&&String(value).length)text=text.split(esc(value)).join('<mark>'+esc(value)+'</mark>');return `<article class="${cited?'cited':''}" ${cited?'id="cited-text"':''}><h4>${esc(sourceLocation(c.location))}</h4><pre>${text}</pre>${c.asset_id?`<button class="button" data-visual-chunk="${esc(c.id)}">${t("View original image")}</button>`:''}</article>`}).join('')}</div>`;$$('[data-visual-chunk]').forEach(button=>button.onclick=()=>{const c=doc.chunks.find(item=>item.id===button.dataset.visualChunk);const visualRef=doc.id+':'+c.id;state.evidence={refs:[visualRef],ref:visualRef,value:null,labelKey:'Document image preview',result:{references:{[visualRef]:{...c,document:doc.name,document_id:doc.id}}}};openEvidenceReference(visualRef)});$('#cited-text')?.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){if(token===pdfViewerToken)$('#evidence-body').innerHTML=`<div class="source-text-document"><article class="cited"><h4>${esc(sourceLocation(source.location))}</h4><pre>${esc(source.text)}</pre></article><p>${esc(e.message)}</p></div>`}}
 async function previewDocument(id){try{const d=await api('documents/'+id);if(d.warnings){const warnings=typeof d.warnings==='string'?JSON.parse(d.warnings):d.warnings;if(warnings.length)toast(warnings.map(processingWarning).join(' · '))}const source={...d.chunks[0],document:d.name,document_id:d.id},ref=id+':'+source.id;state.evidence={refs:[ref],ref,value:null,labelKey:'Document preview',result:{references:{[ref]:source}}};openEvidenceReference(ref)}catch(e){toast(e.message)}}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}

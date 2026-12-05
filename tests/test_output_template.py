@@ -5,6 +5,12 @@ from workspace_store import validate_rows
 
 
 class OutputTemplateTests(unittest.TestCase):
+    def test_only_mixed_allows_an_empty_structured_template(self):
+        self.assertIsNone(output_template.validate_template('mixed', None))
+        self.assertIsNone(output_template.validate_template('mixed', {'columns': [], 'rows': []}))
+        with self.assertRaises(ValueError):
+            output_template.validate_template('strict', None)
+
     def test_import_csv_preserves_headers_and_quoted_cells(self):
         grid = output_template.read_import('fields.csv', b'\xef\xbb\xbfYear,Notes\r\n2025,"text, with comma"\r\n')
         self.assertEqual(grid, [['Year', 'Notes'], ['2025', 'text, with comma']])

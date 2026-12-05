@@ -11,7 +11,9 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 
 
 def validate_template(mode, template):
-    if mode == 'vibing':
+    if mode == 'vibing' or (mode == 'mixed' and (
+        template is None or template == {} or template == {'columns': [], 'rows': []}
+    )):
         return None
     if mode not in ('strict', 'mixed'):
         raise ValueError('Unknown output mode.')

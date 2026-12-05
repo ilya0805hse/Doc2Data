@@ -70,6 +70,45 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(server.JOBS['test']['result']['references']['d1:c1']['document'],'invoice.txt')
         self.assertEqual(provider.call_count,11)
         with server.connection() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM runs').fetchone()[0],1)
+    def test_vibing_persists_free_text_and_numbered_consulted_passages(self):
+        server.JOBS['test'].update(output_mode='vibing', processing_mode='text')
+        answers = [
+            self.call('read_document', {'document_id': 'd1'}),
+            {'role': 'assistant', 'content': 'Acme total — $120 [1]'},
+        ]
+        with patch.object(server, 'provider_call', side_effect=answers) as provider:
+            server.run_agent('test', 'What is the invoice total?', ['d1'],
+                             {'provider': 'openai', 'model': 'test'})
+        result = server.JOBS['test']['result']
+        self.assertEqual(result['answer'], 'Acme total — $120 [1]')
+        self.assertNotIn('rows', result)
+        self.assertEqual(list(result['references']), ['1'])
+        self.assertEqual(result['references']['1']['reference'], 'd1:c1')
+        self.assertNotIn('submit_extraction', {
+            tool['function']['name'] for tool in provider.call_args.kwargs['tools']
+        })
+        tool_output = json.loads(provider.call_args.args[1][-2]['content'])
+        self.assertEqual(tool_output[0]['citation'], '[1]')
+        with server.connection() as db:
+            self.assertEqual(json.loads(db.execute('SELECT result FROM runs').fetchone()[0]), result)
+
+    def test_initial_prompt_keeps_unicode_and_defers_visual_context(self):
+        docs = [{'id': 'd1', 'name': 'Документ.txt', 'chunks': [
+            {'id': 'c1', 'text': 'Сумма договора', 'location': 'Text'}
+        ]}]
+        asset = {'asset_id': 'a1', 'document_id': 'd1', 'context': 'Длинное описание'}
+        answers = [self.call('list_visuals', {}), {'role': 'assistant', 'content': 'Сумма [1]'}]
+        server.JOBS['test']['output_mode'] = 'vibing'
+        with patch.object(server, 'documents', return_value=docs), \
+             patch.object(server, 'list_visuals', return_value=[asset]), \
+             patch.object(server, 'provider_call', side_effect=answers) as provider:
+            server.run_agent('test', 'Сумма?', ['d1'], {'provider': 'openai', 'model': 'test'})
+        messages = provider.call_args.args[1]
+        self.assertIn('Сумма договора', messages[1]['content'])
+        self.assertIn('"asset_id":"a1"', messages[1]['content'])
+        self.assertNotIn('Длинное описание', messages[1]['content'])
+        self.assertIn('Длинное описание', messages[-2]['content'])
+
     def test_strict_template_rejects_changed_columns_and_preserves_fixed_cells(self):
         template = {'columns':['Vendor','Total'],'rows':[['Acme',None]]}
         server.JOBS['test'].update(output_mode='strict',output_template=template)

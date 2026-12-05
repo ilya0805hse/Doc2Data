@@ -222,9 +222,23 @@ class VisualIntegrationTests(unittest.TestCase):
             first=server.inspect_visual(self.config,self.doc,'a1','Read');second=server.inspect_visual(self.config,self.doc,'a2','Read')
         self.assertNotEqual(first['reference'],second['reference'])
 
+    def test_vision_accepts_an_unwrapped_observation_list(self):
+        observations = [
+            {'kind': 'exact', 'text': 'Invoice total 120'},
+            {'kind': 'estimated', 'text': 'Approximately 30 on the chart'},
+        ]
+        for question, content in [
+            ('Read the page', json.dumps(observations)),
+            ('Read the selection', '```json\n' + json.dumps(observations) + '\n```'),
+        ]:
+            with self.subTest(question=question), patch.object(server, 'provider_call', return_value={'content': content}):
+                result = server.inspect_visual(self.config, self.doc, 'a1', question)
+                self.assertEqual(result['observations'], observations)
+                self.assertIn('[estimated] Approximately 30 on the chart', result['text'])
+
     def test_bad_vision_response_and_disabled_model(self):
         with self.assertRaisesRegex(ValueError,'Configure'):server.inspect_visual({},self.doc,'a1','Read')
-        for content in ['not JSON','{"observations":[]}','{"observations":[{"kind":"certain","text":"120"}]}']:
+        for content in ['not JSON', '[]', '[{"kind":"certain","text":"120"}]', '{"observations":[]}']:
             with patch.object(server,'provider_call',return_value={'content':content}),self.assertRaisesRegex(ValueError,'valid structured'):
                 server.inspect_visual(self.config,self.doc,'a1','Read')
 
