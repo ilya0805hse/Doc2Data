@@ -34,7 +34,8 @@ const panelLayout = (() => {
         const width = layout.clientWidth;
         const leftOpen = isLeftOpen(), rightOpen = isRightOpen();
         let left = clamp(widths.left, mobile() ? 165 : 180, mobile() ? Math.min(420, width - 40) : Math.min(420, width - 300 - (!narrow() && rightOpen ? 290 : railWidth)));
-        let right = clamp(widths.right ?? (narrow() ? 520 : width * .36), Math.min(290, width - 40), narrow() ? width - 40 : Math.min(width * .65, width - 300 - (leftOpen && !mobile() ? left : railWidth)));
+        const defaultRight = narrow() ? 520 : width * (layout.dataset.mode === 'text' ? .23 : .36);
+        let right = clamp(widths.right ?? defaultRight, Math.min(290, width - 40), narrow() ? width - 40 : Math.min(width * .65, width - 300 - (leftOpen && !mobile() ? left : railWidth)));
         layout.style.setProperty('--panel-left', `${left}px`);
         layout.style.setProperty('--panel-right', `${right}px`);
         layout.style.gridTemplateColumns = `${leftOpen && !mobile() ? left : railWidth}px minmax(0,1fr) ${rightOpen && !narrow() ? right : railWidth}px`;
@@ -105,5 +106,10 @@ const panelLayout = (() => {
     window.addEventListener('resize', render);
     document.addEventListener('app-language-change', render);
     render();
-    return {setEvidenceOpen};
+    return {setEvidenceOpen, refresh: render, closeMobileExplorer() {
+        if (mobile() && mobileExplorerOpen) {
+            mobileExplorerOpen = false;
+            render();
+        }
+    }};
 })();

@@ -1,6 +1,7 @@
 """Local-first document extraction workspace. Run: python server.py."""
 from contextlib import contextmanager
 import base64
+import extraction_models
 import io
 import hashlib
 import ingestion
@@ -14,9 +15,11 @@ import re
 import sqlite3
 import threading
 import time
+import text_conversion
+import text_workflows
 import urllib.request
 import urllib.error
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 import workspace_store as ws
 import providers
 import uuid
@@ -41,13 +44,15 @@ def remaining_run_time(deadline):
         raise TimeoutError(RUN_TIMEOUT_MESSAGE)
     return remaining
 
-def read_provider_json(request, timeout, deadline):
+def read_provider_json(request, timeout, deadline, check_cancelled=None):
     def read():
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.load(response)
 
-    if deadline is None:
+    if deadline is None and check_cancelled is None:
         return read()
+    if check_cancelled:
+        check_cancelled()
 
     # A socket timeout measures inactivity. Wait separately for the run deadline.
     result = Queue(maxsize=1)
@@ -59,10 +64,19 @@ def read_provider_json(request, timeout, deadline):
             result.put((None, error))
 
     threading.Thread(target=request_worker, daemon=True).start()
-    try:
-        response, error = result.get(timeout=remaining_run_time(deadline))
-    except Empty:
-        raise TimeoutError(RUN_TIMEOUT_MESSAGE) from None
+    while True:
+        wait = remaining_run_time(deadline) if deadline is not None else None
+        if check_cancelled:
+            check_cancelled()
+            wait = .25 if wait is None else min(.25, wait)
+        try:
+            response, error = result.get(timeout=wait)
+            break
+        except Empty:
+            if not check_cancelled:
+                raise TimeoutError(RUN_TIMEOUT_MESSAGE) from None
+    if check_cancelled:
+        check_cancelled()
     if error is not None:
         raise error
     return response
@@ -85,6 +99,7 @@ with connection() as db:
     CREATE TABLE IF NOT EXISTS originals (document_id TEXT PRIMARY KEY, data BLOB);''')
 
 ws.migrate(connection)
+text_workflows.migrate(connection)
 
 def settings():
     with connection() as db:
@@ -116,10 +131,10 @@ def parse_document(name, raw, config=None):
             for i in range(sheet.nrows):
                 sections.append((f'{sheet.name} · row {i+1}', ' | '.join(str(v) for v in sheet.row_values(i))))
                 if len(sections) > 30000: raise ValueError('Workbook exceeds 30,000 populated rows.')
-    elif ext in ('.txt', '.csv'):
+    elif ext in ('.txt', '.csv', '.md'):
         sections = [('Text', raw.decode('utf-8-sig'))]
     else:
-        raise ValueError('Supported formats: PDF, DOCX, XLSX, XLS, CSV, TXT, PNG, JPEG.')
+        raise ValueError('Supported formats: PDF, DOCX, XLSX, XLS, CSV, TXT, MD, PNG, JPEG.')
     chunks = []
     for location, text in sections:
         text = text.strip()
@@ -160,7 +175,7 @@ def prompt_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
 
 
-def provider_call(config, messages, tools=None, *, deadline=None):
+def provider_call(config, messages, tools=None, *, deadline=None, think=None, check_cancelled=None, include_finish_reason=False):
     tools = TOOLS if tools is None else tools
     profile = next(p for p in providers.normalize(config)['providers'] if p['id'] == config['provider'])
     provider = profile['name']
@@ -175,6 +190,10 @@ def provider_call(config, messages, tools=None, *, deadline=None):
     timeout_error = f'{provider} timed out waiting for a response (configured timeout: {timeout:g} seconds). Try a smaller extraction request or increase {timeout_setting} and restart DocToData.'
     timeout_exception = ValueError
     payload = {'model':profile['model'], 'messages':messages, 'tools':tools, 'stream':False}
+    if protocol == 'ollama' and think is not None:
+        payload['think'] = think
+    elif protocol == 'openai' and think is not None and providers.is_official_deepseek(profile):
+        payload['thinking'] = {'type': 'enabled' if think else 'disabled'}
     headers = {'Content-Type':'application/json'}
     suffix = {'ollama':'/api/chat', 'openai':'/chat/completions', 'anthropic':'/messages'}[protocol]
     endpoint = profile['base_url'].rstrip('/') + suffix
@@ -195,12 +214,20 @@ def provider_call(config, messages, tools=None, *, deadline=None):
                 timeout = remaining
                 timeout_error = RUN_TIMEOUT_MESSAGE
                 timeout_exception = TimeoutError
-        response = read_provider_json(req, timeout, deadline)
+        response = read_provider_json(req, timeout, deadline, check_cancelled)
         if protocol == 'anthropic':
             blocks = response['content']
-            return {'role':'assistant', 'content':'\n'.join(b['text'] for b in blocks if b['type'] == 'text'),
-                    'tool_calls':[{'id':b['id'], 'type':'function', 'function':{'name':b['name'], 'arguments':json.dumps(b['input'])}} for b in blocks if b['type'] == 'tool_use']}
-        return response['message'] if protocol == 'ollama' else response['choices'][0]['message']
+            message = {'role':'assistant', 'content':'\n'.join(b['text'] for b in blocks if b['type'] == 'text'),
+                       'tool_calls':[{'id':b['id'], 'type':'function', 'function':{'name':b['name'], 'arguments':json.dumps(b['input'])}} for b in blocks if b['type'] == 'tool_use']}
+            finish_reason = response.get('stop_reason')
+            if include_finish_reason and any(block['type'] == 'thinking' for block in blocks):
+                message['thinking'] = True
+        elif protocol == 'ollama':
+            message, finish_reason = response['message'], response.get('done_reason')
+        else:
+            choice = response['choices'][0]
+            message, finish_reason = choice['message'], choice.get('finish_reason')
+        return {**message, 'finish_reason': finish_reason} if include_finish_reason else message
     except urllib.error.HTTPError as e:
         raise ValueError(f'{provider.title()} returned HTTP {e.code}. Check your model, API key, and account access.') from e
     except urllib.error.URLError as e:
@@ -212,41 +239,104 @@ def provider_call(config, messages, tools=None, *, deadline=None):
             remaining_run_time(deadline)
         raise timeout_exception(timeout_error) from e
 
+def index_document(wid, name, raw, config, progress, upload_id=None):
+    ext = Path(name).suffix.lower()
+    if ext in ('.docx', '.xlsx'):
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            if sum(item.file_size for item in archive.infolist()) > 100*1024*1024:
+                raise ValueError('The expanded document exceeds 100 MB.')
+    progress('Extracting native text and locating visual sources')
+    if ext in ('.pdf', '.docx', '.png', '.jpg', '.jpeg'):
+        kind, units, chunks, assets, warnings = ingestion.visual_document(name, raw, config, progress)
+    else:
+        kind, units, chunks = parse_document(name, raw)
+        assets, warnings = [], []
+    document_id = uuid.uuid4().hex[:12]
+    with connection() as db:
+        ws.workspace(db, wid)
+        db.execute('INSERT INTO documents (id,name,size,kind,units,chunks,created,workspace_id,warnings) VALUES (?,?,?,?,?,?,?,?,?)',
+                   (document_id,name,len(raw),kind,units,json.dumps(chunks),time.time(),wid,json.dumps(warnings)))
+        if kind in ('pdf', 'docx', 'png', 'jpg', 'jpeg'):
+            db.execute('INSERT INTO originals VALUES (?,?)',(document_id,raw))
+        for asset in assets:
+            if asset.get('source'):
+                db.execute('INSERT INTO visual_locations VALUES (?,?,?)', (document_id,asset['id'],json.dumps(asset['source'])))
+            db.execute('INSERT INTO visual_assets VALUES (?,?,?,?,?,?,?,?)',
+                       (document_id,asset['id'],asset['location'],asset['context'],asset['data'],asset['width'],asset['height'],json.dumps(asset['words'])))
+        if upload_id:
+            detail = f'{len(chunks)} passages · {len(assets)} visual sources'
+            db.execute("UPDATE uploads SET status='complete',document_id=?,detail=? WHERE id=?",
+                       (document_id, detail, upload_id))
+
+
 def process_upload(upload_id, wid, name, raw, config):
     def progress(detail):
         with connection() as db:
             db.execute('UPDATE uploads SET detail=? WHERE id=?', (detail, upload_id))
     try:
-        ext = Path(name).suffix.lower()
-        if ext in ('.docx', '.xlsx'):
-            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-                if sum(item.file_size for item in archive.infolist()) > 100*1024*1024:
-                    raise ValueError('The expanded document exceeds 100 MB.')
-        progress('Extracting native text and locating visual sources')
-        if ext in ('.pdf', '.docx', '.png', '.jpg', '.jpeg'):
-            kind, units, chunks, assets, warnings = ingestion.visual_document(name, raw, config, progress)
-        else:
-            kind, units, chunks = parse_document(name, raw)
-            assets, warnings = [], []
-        document_id = uuid.uuid4().hex[:12]
-        with connection() as db:
-            ws.workspace(db, wid)
-            db.execute('INSERT INTO documents (id,name,size,kind,units,chunks,created,workspace_id,warnings) VALUES (?,?,?,?,?,?,?,?,?)',
-                       (document_id,name,len(raw),kind,units,json.dumps(chunks),time.time(),wid,json.dumps(warnings)))
-            if kind in ('pdf', 'docx', 'png', 'jpg', 'jpeg'):
-                db.execute('INSERT INTO originals VALUES (?,?)',(document_id,raw))
-            for asset in assets:
-                if asset.get('source'):
-                    db.execute('INSERT INTO visual_locations VALUES (?,?,?)', (document_id,asset['id'],json.dumps(asset['source'])))
-                db.execute('INSERT INTO visual_assets VALUES (?,?,?,?,?,?,?,?)',
-                           (document_id,asset['id'],asset['location'],asset['context'],asset['data'],asset['width'],asset['height'],json.dumps(asset['words'])))
-            db.execute("UPDATE uploads SET status='complete',document_id=?,detail=? WHERE id=?",
-                       (document_id,f'{len(chunks)} passages · {len(assets)} visual sources',upload_id))
+        index_document(wid, name, raw, config, progress, upload_id)
     except Exception as error:
         with connection() as db:
-            db.execute("UPDATE uploads SET status='error',error=? WHERE id=?",(str(error),upload_id))
+            db.execute("UPDATE uploads SET status='error',error=? WHERE id=?", (str(error), upload_id))
     finally:
         UPLOAD_SLOTS.release()
+
+
+def process_export_import(upload_id, wid, source_workspace, export_ids, config):
+    failures = []
+    imported = 0
+
+    def progress(done, name=''):
+        with connection() as db:
+            db.execute('UPDATE uploads SET detail=? WHERE id=?',
+                       (f'{done} / {len(export_ids)}' + (f' · {name}' if name else ''), upload_id))
+
+    try:
+        for index, export_id in enumerate(export_ids):
+            name = export_id
+            try:
+                with connection() as db:
+                    export = text_workflows.get_export(db, source_workspace, export_id)
+                name = export['name']
+                progress(index, name)
+                index_document(wid, name, export['data'], config, lambda _detail: None)
+                imported += 1
+            except Exception as error:
+                failures.append(f'{name}: {error}')
+        progress(len(export_ids))
+        with connection() as db:
+            db.execute('UPDATE uploads SET status=?,error=? WHERE id=?',
+                       ('error' if failures else 'complete',
+                        (f'{imported} / {len(export_ids)}\n' + '\n'.join(failures)) if failures else '',
+                        upload_id))
+    finally:
+        UPLOAD_SLOTS.release()
+
+
+def queue_upload(wid, name, raw):
+    return queue_ingestion(wid, name, process_upload, name, raw)
+
+
+def queue_ingestion(wid, name, worker, *args):
+    if not UPLOAD_SLOTS.acquire(blocking=False):
+        raise ValueError('Two documents are already processing. Wait for one to finish.')
+    upload_id = uuid.uuid4().hex
+    try:
+        config = settings()
+        with connection() as db:
+            ws.workspace(db, wid)
+            db.execute('INSERT INTO uploads (id,workspace_id,name,status,detail,created) VALUES (?,?,?,?,?,?)',
+                       (upload_id, wid, name, 'running', 'Queued for local processing', time.time()))
+        threading.Thread(target=worker, args=(upload_id, wid, *args, config), daemon=True).start()
+    except Exception:
+        try:
+            with connection() as db:
+                db.execute("UPDATE uploads SET status='error',error=? WHERE id=?",
+                           ('The upload could not start. Try again.', upload_id))
+        finally:
+            UPLOAD_SLOTS.release()
+        raise
+    return upload_id
 
 
 def list_visuals(ids):
@@ -591,6 +681,23 @@ class Handler(BaseHTTPRequestHandler):
         query=parse_qs(urlsplit(self.path).query)
         wid=query.get('workspace_id',[ws.DEFAULT_WORKSPACE])[0]
         try:
+            if path == '/api/text-workflows':
+                with connection() as db:
+                    return self.respond(text_workflows.workspace_info(db, wid))
+            if path.startswith('/api/text-workflows/download/'):
+                export_id = path.rsplit('/', 1)[-1]
+                with connection() as db:
+                    export = text_workflows.get_export(db, wid, export_id)
+                name, raw = export['name'], export['data']
+                self.send_response(200)
+                self.send_header('Content-Type', text_conversion.OUTPUT_TYPES[Path(name).suffix[1:]])
+                self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(name, safe=''))
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path=='/api/workspaces':
                 with connection() as db:
                     rows=db.execute('SELECT * FROM workspaces WHERE deleted=? ORDER BY pinned DESC, created',(1 if query.get('deleted')==['1'] else 0,)).fetchall()
@@ -666,6 +773,67 @@ class Handler(BaseHTTPRequestHandler):
             length=int(self.headers.get('Content-Length',0))
             if length>36*1024*1024: raise ValueError('Upload limit is 25 MB per document.')
             body=json.loads(self.rfile.read(length))
+            if self.path == '/api/text-sources':
+                raw = base64.b64decode(body['data'], validate=True)
+                if len(raw) > 25 * 1024 * 1024:
+                    raise ValueError('Upload limit is 25 MB.')
+                name = str(body['name']).replace('\\', '/').rsplit('/', 1)[-1][:255]
+                with connection() as db:
+                    source_id = text_workflows.add_source(db, body['workspace_id'], name, raw)
+                return self.respond({'id': source_id}, 201)
+            if self.path == '/api/text-sources/remove':
+                with connection() as db:
+                    text_workflows.remove_source(db, body['workspace_id'], body['source_id'])
+                return self.respond({'ok': True})
+            if self.path == '/api/text-workflows':
+                with connection() as db:
+                    workflow_id = text_workflows.create(db, body['workspace_id'], body.get('source_ids', [body.get('source_id')]))
+                return self.respond({'id': workflow_id}, 201)
+            if self.path in ('/api/text-workflows/rename', '/api/text-workflows/delete'):
+                with connection() as db:
+                    text_workflows.update(db, body['workspace_id'], body['id'],
+                                          self.path.rsplit('/', 1)[-1], body.get('title'))
+                return self.respond({'ok': True})
+            if self.path == '/api/text-workflows/delete-exports':
+                with connection() as db:
+                    text_workflows.delete_exports(db, body['workspace_id'], body.get('export_ids'))
+                return self.respond({'ok': True})
+            if self.path == '/api/text-workflows/import-selected':
+                source_workspace = body['workspace_id']
+                with connection() as db:
+                    ids = text_workflows.selected_exports(db, source_workspace, body.get('export_ids'))
+                upload_id = queue_ingestion(body['target_workspace_id'], 'Text Extraction exports',
+                                            process_export_import, source_workspace, ids)
+                return self.respond({'upload_id': upload_id}, 202)
+            if self.path == '/api/text-workflows/import-export':
+                with connection() as db:
+                    export = text_workflows.get_export(db, body['workspace_id'], body['export_id'])
+                upload_id = queue_upload(body['target_workspace_id'], export['name'], export['data'])
+                return self.respond({'upload_id': upload_id}, 202)
+            if self.path == '/api/text-workflows/stop':
+                with connection() as db:
+                    text_workflows.stop(db, body['workspace_id'], body['id'])
+                return self.respond({'ok': True})
+            if self.path == '/api/text-workflows/run':
+                options, targets = text_workflows.run_options(settings(), body)
+                workflow_id = body['id']
+                if targets and body.get('confirmed_remote_targets') != targets:
+                    return self.respond({'error': 'Confirm sending document pages to the remote provider.',
+                                         'remote_targets': targets}, 409)
+                with connection() as db:
+                    sources = text_workflows.start(db, body['workspace_id'], workflow_id, options,
+                                                   source_ids=body.get('source_ids'))
+                worker = threading.Thread(target=text_workflows.run,
+                                          args=(connection, workflow_id, sources, options, provider_call), daemon=True)
+                try:
+                    worker.start()
+                except RuntimeError:
+                    with connection() as db:
+                        db.execute("""UPDATE text_workflows SET status=CASE WHEN status='stopping' THEN 'stopped' ELSE 'error' END,
+                                      error=CASE WHEN status='stopping' THEN NULL ELSE ? END WHERE id=?""",
+                                   ('The workflow could not start. Try again.', workflow_id))
+                    raise
+                return self.respond({'id': workflow_id}, 202)
             if self.path=='/api/output-template/import':
                 try:
                     grid = output_template.read_import(body['name'], base64.b64decode(body['data'], validate=True))
@@ -674,8 +842,34 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as error:
                     raise ValueError('Could not read the table file. Check the file format and contents.') from error
                 return self.respond({'grid':grid})
+            if self.path in ('/api/text-models', '/api/text-models/manage', '/api/text-models/pull-status',
+                             '/api/text-models/pull', '/api/text-models/cancel', '/api/text-models/remove',
+                             '/api/text-models/pull-provider'):
+                profile = extraction_models.ollama_profile(settings(), body.get('provider'))
+                if ('base_url' in body or self.path in ('/api/text-models/remove', '/api/text-models/pull-provider')) and body.get('base_url') != profile['base_url']:
+                    raise ValueError('The saved Ollama URL changed. Reopen Model providers and try again.')
+                model = body.get('model')
+                if self.path == '/api/text-models/manage':
+                    result = {'storage': extraction_models.model_storage(profile), 'installed': []}
+                    try:
+                        result['installed'] = extraction_models.installed_models(profile)
+                    except ValueError as error:
+                        result['error'] = str(error)
+                    return self.respond(result)
+                if self.path == '/api/text-models/pull-status':
+                    return self.respond(extraction_models.pull_status(profile, model))
+                if self.path == '/api/text-models/cancel':
+                    return self.respond({'cancelled': extraction_models.cancel_pull(profile, model)})
+                if self.path == '/api/text-models/remove':
+                    extraction_models.remove_model(profile, model)
+                    return self.respond({'ok': True})
+                if self.path == '/api/text-models/pull-provider':
+                    return self.respond({'cancelled': not extraction_models.pull(profile, model, catalog_only=False)})
+                if self.path == '/api/text-models/pull' and not extraction_models.pull(profile, model):
+                    return self.respond({'cancelled': True})
+                return self.respond(extraction_models.inventory(profile))
             if self.path=='/api/models':
-                return self.respond(providers.discover_models(settings(), body))
+                return self.respond(providers.discover_models(settings(), body, image_input=body.get('image_input') is True))
             if self.path=='/api/workspaces':
                 name=str(body.get('name','')).strip()[:100]
                 if not name: raise ValueError('Enter a workspace name.')
@@ -691,6 +885,9 @@ class Handler(BaseHTTPRequestHandler):
                 id=body['id'];deleted=int(self.path.endswith('/delete'))
                 if deleted and any(j.get('workspace_id')==id and j['status']=='running' for j in JOBS.values()): raise ValueError('Stop active extractions in this workspace first.')
                 with connection() as db:
+                    db.execute('BEGIN IMMEDIATE')
+                    if deleted and db.execute("SELECT 1 FROM text_workflows WHERE workspace_id=? AND status IN ('running','stopping')", (id,)).fetchone():
+                        raise ValueError('Wait for the current text workflow to finish before deleting this workspace.')
                     db.execute('UPDATE workspaces SET deleted=? WHERE id=?',(deleted,id))
                 return self.respond({'ok':True})
             if self.path=='/api/sessions':
@@ -767,19 +964,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(raw)>25*1024*1024: raise ValueError('Upload limit is 25 MB.')
                 name=Path(body['name']).name
                 wid=body.get('workspace_id',ws.DEFAULT_WORKSPACE)
-                with connection() as db: ws.workspace(db,wid)
-                if not UPLOAD_SLOTS.acquire(blocking=False):
-                    raise ValueError('Two documents are already processing. Wait for one to finish.')
-                upload_id=uuid.uuid4().hex
-                try:
-                    with connection() as db:
-                        db.execute('INSERT INTO uploads (id,workspace_id,name,status,detail,created) VALUES (?,?,?,?,?,?)',(upload_id,wid,name,'running','Queued for local processing',time.time()))
-                    config=settings()
-                    threading.Thread(target=process_upload,args=(upload_id,wid,name,raw,config),daemon=True).start()
-                except Exception:
-                    UPLOAD_SLOTS.release()
-                    raise
-                return self.respond({'upload_id':upload_id},202)
+                return self.respond({'upload_id': queue_upload(wid, name, raw)}, 202)
             if self.path=='/api/documents/delete':
                 with connection() as db: ws.update_item(db,'documents',body['id'],'delete',workspace_id=body.get('workspace_id'))
                 return self.respond({'ok':True})
@@ -823,6 +1008,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     ws.mark_interrupted(connection)
+    text_workflows.mark_interrupted(connection)
     with connection() as db:
         db.execute("UPDATE uploads SET status='error',error='Server restarted during processing. Upload the document again.' WHERE status='running'")
     port=int(os.environ.get('PORT',8000))

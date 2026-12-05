@@ -10,3 +10,5 @@ __pycache__/
 .obsidian/
 .Rhistory
 Doc2Data.zip
+
+/output/pdf/

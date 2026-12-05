@@ -8,12 +8,25 @@ let toastTimer,loadVersion=0,pollTimer,pdfViewerToken=0,activityTimer;
 function toast(message){$('#toast').textContent=diagnosticText(message);$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),5500)}
 async function api(path,body){const r=await fetch('/api/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error ? diagnosticText(data.error) : t("Request failed")),{remoteTargets:r.status===409?data.remote_targets:null});return data}
 function modal(title,html){if($('#modal').classList.contains('visual-picker-dialog'))disposeVisualPicker();$('#modal-title').textContent=title;$('#modal-body').innerHTML=html;if(!$('#modal').open)$('#modal').showModal()}
-$('#close-modal').onclick=()=>$('#modal').close();$('#modal').onclick=e=>{if(e.target===$('#modal'))$('#modal').close()};
+$('#close-modal').onclick=()=>$('#modal').close();
+$('#modal').onclick=event=>{
+ const dialog=event.currentTarget;
+ if(event.target!==dialog)return;
+ const saveProvider=dialog.querySelector('#settings-save');
+ if(saveProvider){
+  const {left,right,top,bottom}=dialog.getBoundingClientRect();
+  if(event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom)saveProvider.click();
+ }else dialog.close();
+};
 function statusIcon(status){return `<span class="step-icon ${status}" aria-label="${t(status)}"><span>${status==='error'?'×':status==='running'?'':'✓'}</span></span>`}
 function activeRun(){return state.turns.find(t=>t.status==='running')}
 function saveDraft(){if(state.sessionId)localStorage.setItem('draft:'+state.sessionId,$('#prompt').value)}
-function clearEvidence(){++pdfViewerToken;state.evidence=null;$('#evidence-context').innerHTML='';$('#evidence-body').innerHTML=`<div class="evidence-empty"><div class="evidence-symbol">${icon('files')}</div><h3>${t("Every answer has a source.")}</h3><p>${t("Click a cell in the output table to inspect the supporting document here.")}</p><div class="evidence-guide"><span>1</span>${t("Select an extracted value")}</div><div class="evidence-guide"><span>2</span>${t("Review its highlighted source")}</div><div class="evidence-guide"><span>3</span>${t("Keep your conversation in view")}</div></div>`;$$('.cell-button.selected').forEach(b=>b.classList.remove('selected'))}
-$('#clear-evidence').onclick=()=>{clearEvidence();if(matchMedia('(max-width:900px)').matches)panelLayout.setEvidenceOpen(false)};
+function clearEvidence(){++pdfViewerToken;state.evidence=null;$('#clear-evidence').hidden=true;$('#evidence-context').innerHTML='';$('#evidence-body').innerHTML=`<div class="evidence-empty"><div class="evidence-symbol">${icon('files')}</div><h3>${t("Every answer has a source.")}</h3><p>${t("Click a cell in the output table to inspect the supporting document here.")}</p><div class="evidence-guide"><span>1</span>${t("Select an extracted value")}</div><div class="evidence-guide"><span>2</span>${t("Review its highlighted source")}</div><div class="evidence-guide"><span>3</span>${t("Keep your conversation in view")}</div></div>`;$$('.cell-button.selected').forEach(b=>b.classList.remove('selected'))}
+$('#clear-evidence').onclick=()=>{
+ clearEvidence();
+ panelLayout.setEvidenceOpen(false);
+ $('#toggle-evidence').focus();
+};
 function showEvidencePane(){panelLayout.setEvidenceOpen(true)}
 function workspaceName(workspace){
  return workspace.id==='workspace-default'&&workspace.name==='Personal workspace'?t('Personal workspace'):workspace.name;
@@ -39,7 +52,7 @@ function renderSessions(){
 }
 function renderDocs(){closeItemActions();$('#document-count').textContent=state.docs.length;$('#document-list').innerHTML=state.docs.length?state.docs.map(d=>`<div class="document-item"><input class="doc-checkbox" type="checkbox" aria-label="${t("Select {0}", esc(d.name))}" data-doc="${esc(d.id)}" ${state.selected.has(d.id)?'checked':''}><span class="file-icon">${esc(d.kind.toUpperCase())}</span><div class="doc-info"><button class="doc-name" data-preview="${esc(d.id)}" title="${esc(d.name)}">${esc(d.name)}</button><div class="doc-meta">${t("{0} · {1} KB{2}", d.kind==='pdf'?t("{0} pages",d.units):t("{0} passages",d.chunk_count), Math.max(1,Math.round(d.size/1024)), d.warnings?.length?` · <span title="${esc(d.warnings.map(processingWarning).join(' · '))}">${t("⚠ Processing warnings")}</span>`:'')}</div></div>${d.pinned?`<span class="session-pin" aria-label="${t("Pinned")}">◆</span>`:''}<button class="icon-button session-more" data-document-menu="${esc(d.id)}" aria-label="${t("Options for document {0}", esc(d.name))}" aria-haspopup="menu" aria-expanded="false">•••</button></div>`).join(''):`<div class="sidebar-empty">${t("Add documents to this workspace to give the agent context.")}</div>`;$$('[data-doc]').forEach(b=>b.onchange=()=>{b.checked?state.selected.add(b.dataset.doc):state.selected.delete(b.dataset.doc);updateComposer()});$$('[data-preview]').forEach(b=>b.onclick=()=>previewDocument(b.dataset.preview));$$('[data-document-menu]').forEach(b=>b.onclick=()=>openItemActions('documents',state.docs.find(d=>d.id===b.dataset.documentMenu),b));updateComposer()}
 function updateComposer(){renderOutputControls();renderVisualSelections();const run=activeRun();$('#run-btn').classList.toggle('is-running',!!run);$('#run-btn').innerHTML=run?'■':icon('arrow');$('#run-btn').title=run?t("Stop extraction"):t("Run extraction");$('#run-btn').setAttribute('aria-label',run?t("Stop extraction"):t("Run extraction"));$('#prompt').disabled=!!run;$('#context-count').textContent=t("{0} of {1} documents selected", state.selected.size, state.docs.length);$('#run-btn').disabled=!state.workspaceId;$('#composer-model-name').textContent=state.settings.model}
-function renderSettings(){updateComposer()}
+function renderSettings(){updateComposer();renderTextWorkbench()}
 function activityElapsed(turn,now=Date.now()){
  const events=turn.events?.length?turn.events:turn.result?.events||[];
  const times=events.map(event=>event.time).filter(time=>Number.isFinite(time)&&time>0);
@@ -243,12 +256,12 @@ function restoreActivityState(container,panels){
 }
 function renderConversation(){const el=$('#conversation'),nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<100,oldScroll=el.scrollTop;const activityState=captureActivityState(el);saveOutputTableScroll(el);el.innerHTML=state.turns.length?state.turns.map(turn=>`<section class="turn" data-id="${esc(turn.id)}"><div class="user-message">${esc(turn.prompt||turn.title)}</div><div class="assistant-label">${icon('sparkles')}${t("Extraction agent")}<small>${esc(turn.result?.model||'')}</small></div>${activityHTML(turn)}${turn.status==='error'?`<div class="error-message">${esc(turn.error?diagnosticText(turn.error):t("This extraction could not finish."))}</div>`:''}${turn.result?.summary?`<p class="assistant-summary">${esc(turn.result.summary)}</p>`:''}${outputHTML(turn)}</section>`).join(''):`<section class="welcome"><div class="welcome-symbol">${icon('chat')}</div><h2>${t("Your documents. A conversation.")}</h2><p>${t("Ask a question, extract a table, or compare your sources.")}<br>${t("The agent does the work. You can inspect every answer.")}</p><div class="welcome-prompts"><button data-prompt="${t("Extract the key financial metrics from the selected documents. Cite each value separately.")}">${t("Extract financial data")} <span>↗</span></button><button data-prompt="${t("Compare the selected documents and show differences in a table, with a source for each cell.")}">${t("Compare documents")} <span>↗</span></button><button data-prompt="${t("Extract key parties, dates, and obligations from these contracts, with citations for each cell.")}">${t("Find contract terms")} <span>↗</span></button></div></section>`;restoreActivityState(el,activityState);el.querySelectorAll('[data-resize-run]').forEach(bindOutputColumnResizers);refreshActivityTimers();$$('[data-prompt]').forEach(b=>b.onclick=()=>{$('#prompt').value=b.dataset.prompt;$('#prompt').focus();saveDraft()});$$('[data-tab-run]').forEach(b=>b.onclick=()=>{state.tabs[b.dataset.tabRun]=b.dataset.tab;renderConversation()});$$('[data-cell-run]').forEach(b=>b.onclick=()=>selectCell(b.dataset.cellRun,Number(b.dataset.row),Number(b.dataset.col)));$$('[data-source-run]').forEach(b=>b.onclick=()=>selectSource(b.dataset.sourceRun,b.dataset.ref));$$('[data-export]').forEach(b=>b.onclick=()=>exportTurn(b.dataset.export));el.scrollTop=nearBottom?el.scrollHeight:oldScroll;updateComposer()}
 async function loadWorkspaces(){state.workspaces=await api('workspaces');renderWorkspaceList()}
-async function switchWorkspace(wid){state.visualSelections=[];saveDraft();clearTimeout(pollTimer);const version=++loadVersion;state.workspaceId=wid||null;state.sessionId=null;state.turns=[];state.docs=[];state.sessions=[];state.selected=new Set();clearEvidence();renderWorkspaceList();renderSessions();renderDocs();renderConversation();$('#prompt').value='';if(!wid)return;localStorage.setItem('workspace',wid);try{const [docs,sessions]=await Promise.all([api('documents?workspace_id='+encodeURIComponent(wid)),api('sessions?workspace_id='+encodeURIComponent(wid))]);if(version!==loadVersion)return;state.docs=docs;state.sessions=sessions;state.selected=new Set(docs.map(d=>d.id));renderDocs();renderSessions();const last=localStorage.getItem('session:'+wid);if(sessions.length)await switchSession(sessions.some(s=>s.id===last)?last:sessions[0].id)}catch(e){toast(e.message)}}
+async function switchWorkspace(wid){state.visualSelections=[];saveDraft();clearTimeout(pollTimer);const version=++loadVersion;state.workspaceId=wid||null;resetTextWorkspace();state.sessionId=null;state.turns=[];state.docs=[];state.sessions=[];state.selected=new Set();clearEvidence();renderWorkspaceList();renderSessions();renderDocs();renderConversation();$('#prompt').value='';if(!wid)return;if(textModeActive())refreshTextWorkspace();localStorage.setItem('workspace',wid);try{const [docs,sessions]=await Promise.all([api('documents?workspace_id='+encodeURIComponent(wid)),api('sessions?workspace_id='+encodeURIComponent(wid))]);if(version!==loadVersion)return;state.docs=docs;state.sessions=sessions;state.selected=new Set(docs.map(d=>d.id));renderDocs();renderSessions();const last=localStorage.getItem('session:'+wid);if(sessions.length)await switchSession(sessions.some(s=>s.id===last)?last:sessions[0].id)}catch(e){toast(e.message)}}
 async function switchSession(sid){state.visualSelections=[];saveDraft();clearTimeout(pollTimer);const version=++loadVersion;state.sessionId=sid;state.turns=[];clearEvidence();localStorage.setItem('session:'+state.workspaceId,sid);$('#prompt').value=localStorage.getItem('draft:'+sid)||'';renderSessions();renderConversation();try{const turns=await api('runs?session_id='+encodeURIComponent(sid));if(version!==loadVersion)return;state.turns=turns;renderConversation();$('#conversation').scrollTop=$('#conversation').scrollHeight;schedulePoll()}catch(e){toast(e.message)}}
 function schedulePoll(){clearTimeout(pollTimer);if(activeRun())pollTimer=setTimeout(pollSession,1000)}
 async function pollSession(){const sid=state.sessionId,version=loadVersion;try{const turns=await api('runs?session_id='+encodeURIComponent(sid));if(version!==loadVersion)return;state.turns=turns;renderConversation();schedulePoll()}catch(e){if(version===loadVersion){toast(t("Connection interrupted. Retrying session status…"));pollTimer=setTimeout(pollSession,3000)}}}
 
-function createWorkspace(){modal(t("Create workspace"),`<p>${t("Keep documents and sessions together in a separate workspace.")}</p><label class="form-field">${t("Workspace name")}<input id="workspace-new-name" placeholder="${t("e.g. Financial reports")}" maxlength="100"></label><div class="modal-actions"><button class="button dark" id="workspace-create">${t("Create workspace")}</button></div>`);$('#workspace-new-name').focus();$('#workspace-create').onclick=async()=>{try{const {id}=await api('workspaces',{name:$('#workspace-new-name').value});$('#modal').close();await loadWorkspaces();await switchWorkspace(id);await createSession()}catch(e){toast(e.message)}};$('#workspace-new-name').onkeydown=e=>{if(e.key==='Enter')$('#workspace-create').click()}}
+function createWorkspace(){modal(t("Create workspace"),`<p>${t("Keep documents and sessions together in a separate workspace.")}</p><label class="form-field">${t("Workspace name")}<input id="workspace-new-name" placeholder="${t("e.g. Financial reports")}" maxlength="100"></label><div class="modal-actions"><button class="button dark" id="workspace-create">${t("Create workspace")}</button></div>`);$('#workspace-new-name').focus();$('#workspace-create').onclick=async()=>{try{const {id}=await api('workspaces',{name:$('#workspace-new-name').value});$('#modal').close();await loadWorkspaces();await switchWorkspace(id);if(!textModeActive())await createSession()}catch(e){toast(e.message)}};$('#workspace-new-name').onkeydown=e=>{if(e.key==='Enter')$('#workspace-create').click()}}
 $('#new-workspace').onclick=createWorkspace;
 async function manageWorkspaces(){
  try{
@@ -618,16 +631,79 @@ function selectSource(turnId,ref){const r=state.turns.find(t=>t.id===turnId).res
 function renderEvidenceContext(){const e=state.evidence,s=e.result.references[e.ref];$('#evidence-context').innerHTML=`<div class="evidence-context-card"><small>${esc(e.labelKey?t(e.labelKey):e.label)}${e.row!==undefined?t(" · row {0}", e.row+1):''}</small>${e.value!==null?`<div class="evidence-value">${esc(e.value)}</div>`:''}<div class="evidence-source-name" title="${esc(s.document)}">${esc(s.document)} · ${esc(sourceLocation(s.location))}</div>${e.refs.length>1?`<div class="evidence-ref-list">${e.refs.map((ref,i)=>`<button class="${ref===e.ref?'active':''}" data-evidence-ref="${esc(ref)}" title="${esc(e.result.references[ref]?.document)}">${t("Source {0}", i+1)}</button>`).join('')}</div>`:''}${e.legacy?`<div class="legacy-note">${t("Legacy row citation. This source may support another cell in the same row.")}</div>`:''}</div>`;$$('[data-evidence-ref]').forEach(b=>b.onclick=()=>openEvidenceReference(b.dataset.evidenceRef))}
 function openEvidenceReference(ref,refresh=false){
  const evidence=state.evidence;
- if(!refresh){evidence.pdfPage=null;evidence.pdfZoom=100;showEvidencePane()}
+ if(!refresh){evidence.pdfPage=null;evidence.pdfZoom=100;$('#clear-evidence').hidden=false;showEvidencePane()}
  evidence.ref=ref;renderEvidenceContext();const source=state.evidence.result.references[ref],values=state.evidence.value===null?[]:[state.evidence.value];const sourceRef=source.reference||ref;if(source.asset_id)openVisualSource(source,sourceRef);else if(source.document.toLowerCase().endsWith('.pdf'))openPdfSource(source,sourceRef,values,evidence.pdfPage);else openTextSource(source,sourceRef,values[0])}
 async function openTextSource(source,ref,value){const token=++pdfViewerToken;$('#evidence-body').innerHTML=`<div class="empty-state">${t("Opening source document…")}</div>`;try{const doc=await api('documents/'+encodeURIComponent(source.document_id||ref.split(':')[0]));if(token!==pdfViewerToken)return;$('#evidence-body').innerHTML=`<div class="pdf-caption">${t("Indexed document view · original paragraph or spreadsheet row")}</div><div class="source-text-document">${doc.chunks.map(c=>{const cited=c.id===(source.id||ref.split(':')[1]);let text=esc(c.text);if(cited&&value!==undefined&&value!==null&&String(value).length)text=text.split(esc(value)).join('<mark>'+esc(value)+'</mark>');return `<article class="${cited?'cited':''}" ${cited?'id="cited-text"':''}><h4>${esc(sourceLocation(c.location))}</h4><pre>${text}</pre>${c.asset_id?`<button class="button" data-visual-chunk="${esc(c.id)}">${t("View original image")}</button>`:''}</article>`}).join('')}</div>`;$$('[data-visual-chunk]').forEach(button=>button.onclick=()=>{const c=doc.chunks.find(item=>item.id===button.dataset.visualChunk);const visualRef=doc.id+':'+c.id;state.evidence={refs:[visualRef],ref:visualRef,value:null,labelKey:'Document image preview',result:{references:{[visualRef]:{...c,document:doc.name,document_id:doc.id}}}};openEvidenceReference(visualRef)});$('#cited-text')?.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){if(token===pdfViewerToken)$('#evidence-body').innerHTML=`<div class="source-text-document"><article class="cited"><h4>${esc(sourceLocation(source.location))}</h4><pre>${esc(source.text)}</pre></article><p>${esc(e.message)}</p></div>`}}
 async function previewDocument(id){try{const d=await api('documents/'+id);if(d.warnings){const warnings=typeof d.warnings==='string'?JSON.parse(d.warnings):d.warnings;if(warnings.length)toast(warnings.map(processingWarning).join(' · '))}const source={...d.chunks[0],document:d.name,document_id:d.id},ref=id+':'+source.id;state.evidence={refs:[ref],ref,value:null,labelKey:'Document preview',result:{references:{[ref]:source}}};openEvidenceReference(ref)}catch(e){toast(e.message)}}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function exportTurn(id){const r=state.turns.find(t=>t.id===id).result;modal(t("Export extraction"),`<p>${t("Download {0} rows. Each CSV field includes its source in an adjacent column.", r.rows.length)}</p><div class="modal-actions"><button class="button" id="download-json">JSON</button><button class="button dark" id="download-csv">CSV</button></div>`);$('#download-json').onclick=()=>{download('extraction.json',JSON.stringify(r,null,2),'application/json');$('#modal').close()};$('#download-csv').onclick=()=>{const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[r.columns.flatMap(c=>[c,c+t(" · sources")]),...r.rows.map(row=>row.values.flatMap((v,j)=>[v,cellRefs(row,j).map(ref=>{const s=r.references[ref];return s?`${s.document} — ${sourceLocation(s.location)}${row.cell_references?'':t(" (legacy row citation)")}`:ref}).join('; ')]))];download('extraction.csv','\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');$('#modal').close()}}
-function helpModal(){modal(t("Your document workspace"),`<p>${t("Create or choose a workspace on the left. Documents belong to that workspace and are shared with its sessions.")}</p><p>${t("Start a session, select documents, choose a tool-capable model, and ask for the data you need. Follow-up requests keep recent session context.")}</p><p>${t("Click any populated output cell to open its evidence on the right. PDF sources show original pages and highlight matches; DOCX and Excel show the indexed paragraph or row. Older extractions retain clearly labeled row-level citations.")}</p><p class="notice">${t("Documents and settings are stored locally. When you start a cloud-provider run, selected source passages are sent to that provider. Scans and embedded pictures are indexed locally with OCR when Tesseract is installed. Configure an image-capable vision model to inspect charts and diagrams during extraction. Selected images and nearby text are sent to that vision provider.")}</p>`)}$('#help-btn').onclick=helpModal;
+function helpModal(){if(textModeActive()){textWorkflowHelp();return}modal(t("Your document workspace"),`<p>${t("Create or choose a workspace on the left. Documents belong to that workspace and are shared with its sessions.")}</p><p>${t("Start a session, select documents, choose a tool-capable model, and ask for the data you need. Follow-up requests keep recent session context.")}</p><p>${t("Click any populated output cell to open its evidence on the right. PDF sources show original pages and highlight matches; DOCX and Excel show the indexed paragraph or row. Older extractions retain clearly labeled row-level citations.")}</p><p class="notice">${t("Documents and settings are stored locally. When you start a cloud-provider run, selected source passages are sent to that provider. Scans and embedded pictures are indexed locally with OCR when Tesseract is installed. Configure an image-capable vision model to inspect charts and diagrams during extraction. Selected images and nearby text are sent to that vision provider.")}</p>`)}$('#help-btn').onclick=helpModal;
 function toolsModal(){modal(t("Agent tools"),`<div class="tool-card"><code>search_documents</code><p>${t("Search selected workspace documents with local keyword retrieval.")}</p></div><div class="tool-card"><code>read_document</code><p>${t("Read source passages with page, paragraph, and spreadsheet row locations.")}</p></div><div class="tool-card"><code>list_visuals / inspect_visual</code><p>${t("Find document images and ask the configured vision model targeted questions. Results include original-image evidence and distinguish estimates.")}</p></div><div class="tool-card"><code>submit_extraction</code><p>${t("Submit a table with a validated source list for every populated cell.")}</p></div><p>${t("Green checks show completed steps. Blue circles show work in progress. Red crosses show failures or tool corrections.")}</p>`)}$('#tools-nav').onclick=toolsModal;
 $('#providers-nav').onclick=()=>settingsModal();$('#composer-model').onclick=()=>settingsModal();
 async function init(){clearEvidence();renderConversation();try{state.settings=await api('settings');renderSettings();await loadWorkspaces();const saved=localStorage.getItem('workspace');await switchWorkspace(state.workspaces.some(w=>w.id===saved)?saved:state.workspaces[0]?.id)}catch(e){toast(t("Could not load workspace: {0}", e.message))}}
+
+function ocrLanguagePicker(id){
+ return `<details class="ocr-language-picker" id="${id}">
+  <summary></summary>
+  <label class="form-field">${t("Search OCR languages")}<input type="search" autocomplete="off"></label>
+  <div class="ocr-language-list"></div>
+  <p class="ocr-language-empty" role="status" hidden>${t("No matching OCR languages.")}</p>
+ </details>`;
+}
+
+function bindOcrLanguagePicker(picker, selected, status, statusRequest, {disabled=false, onChange}={}){
+ const summary=picker.querySelector('summary'), search=picker.querySelector('input');
+ const list=picker.querySelector('.ocr-language-list'), empty=picker.querySelector('.ocr-language-empty');
+ const names=new Intl.DisplayNames([document.documentElement.lang||'en'],{type:'language',fallback:'none'});
+ const languageName=code=>{
+  const tag={chi_sim:'zh-Hans',chi_tra:'zh-Hant'}[code]||code;
+  return /^[a-z]{2,3}(?:-[A-Za-z]{4})?$/.test(tag)?names.of(tag):undefined;
+ };
+ const updateSummary=()=>{summary.textContent=selected.size?t("OCR languages: {0}",[...selected].map(code=>languageName(code)||code).join(', ')):t("OCR languages")};
+ updateSummary();
+ search.disabled=true;
+ statusRequest.then(result=>{
+  if(!picker.isConnected)return;
+  status.textContent=diagnosticText(result.message);
+  search.disabled=false;
+  const installed=new Set(result.languages);
+  const codes=[...new Set([...installed,...selected])].sort();
+  const options=codes.map(code=>{
+   const name=languageName(code);
+   const label=document.createElement('label');
+   const checkbox=document.createElement('input');
+   checkbox.type='checkbox';
+   checkbox.checked=selected.has(code);
+   checkbox.disabled=disabled;
+   const caption=name?`${name} (${code})`:code;
+   label.append(checkbox,' ',installed.has(code)?caption:t("{0} · not installed",caption));
+   checkbox.onchange=()=>{
+    const next=new Set(selected);
+    if(checkbox.checked)next.add(code);
+    else next.delete(code);
+    if(onChange?.(next)===false){
+     checkbox.checked=selected.has(code);
+     return;
+    }
+    if(checkbox.checked)selected.add(code);
+    else selected.delete(code);
+    updateSummary();
+   };
+   list.append(label);
+   return {label, text:caption.toLocaleLowerCase()};
+  });
+  search.oninput=()=>{
+   const query=search.value.trim().toLocaleLowerCase();
+   let matches=0;
+   for(const {label,text} of options){
+    label.hidden=!text.includes(query);
+    if(!label.hidden)matches++;
+   }
+   empty.hidden=matches>0;
+  };
+  search.oninput();
+ }).catch(error=>{if(picker.isConnected)status.textContent=error.message});
+}
 
 function settingsModal(){
  let chosen=state.settings.provider, view=0;
@@ -643,14 +719,16 @@ function settingsModal(){
   <div class="form-field model-field"><label for="${id}-model">${label}</label>
    <div class="model-field-controls">
     <select id="${id}-model" ${provider?'':'disabled'}>${modelOptions(provider,value)}</select>
-    <button type="button" class="button" id="${id}-fetch" ${provider?'':'disabled'}>${t("Fetch models")}</button>
+    <button type="button" class="button" id="${id}-fetch" ${provider?'':'disabled'}>${t("Update models")}</button>
    </div>
    <p id="${id}-model-status" class="model-status" role="status"></p>
   </div>`;
  const processing={ocr_enabled:state.settings.ocr_enabled,ocr_languages:state.settings.ocr_languages,vision_provider:state.settings.vision_provider,vision_model:state.settings.vision_model};
+ const ocrLanguages=new Set((processing.ocr_languages||'eng').split('+'));
+ const ocrStatus=api('ocr');
  const drafts=Object.fromEntries(state.settings.providers.map(p=>[p.id,{...p}]));
- const capture=()=>{if($('#ocr-languages')){processing.ocr_enabled=$('#ocr-enabled').checked;processing.ocr_languages=$('#ocr-languages').value;processing.vision_provider=$('#vision-provider').value;processing.vision_model=$('#vision-model').value}const p=drafts[chosen];for(const field of ['name','model','base_url','protocol','api_key']){const input=$('#provider-'+field);if(input)p[field]=input.value}p.clear_key=$('#provider-clear-key')?.checked||false};
- const show=()=>{
+ const capture=()=>{if($('#ocr-enabled')){processing.ocr_enabled=$('#ocr-enabled').checked;processing.vision_provider=$('#vision-provider').value;processing.vision_model=$('#vision-model').value}const p=drafts[chosen];for(const field of ['name','model','base_url','protocol','api_key']){const input=$('#provider-'+field);if(input)p[field]=input.value}p.clear_key=$('#provider-clear-key')?.checked||false};
+ const show=(updateField)=>{
   const p=drafts[chosen], currentView=++view;
   modal(t("Model providers"),`<p>${t("Choose a provider or add your own connection.")}</p><div class="provider-options" aria-label="${t("Providers")}">${Object.values(drafts).map(item=>`<button class="provider-option ${chosen===item.id?'selected':''}" data-provider="${esc(item.id)}" aria-pressed="${chosen===item.id}"><span>${esc(item.name||t("New custom provider"))}</span><small>${item.id===state.settings.provider?t("Active · "):''}${item.protocol==='ollama'?t("Local model"):t("Cloud / custom API")}</small></button>`).join('')}</div><button class="button" id="provider-add">${t("+ Add custom provider")}</button>
   <label class="form-field">${t("Provider name")}<input id="provider-name" value="${esc(p.name)}"></label>
@@ -660,26 +738,83 @@ function settingsModal(){
   <label class="form-field">${t("API key {0}", p.key_set?t("· saved"):'')}<input id="provider-api_key" type="password" autocomplete="off" value="${esc(p.api_key||'')}" placeholder="${p.key_set?t("Leave blank to keep saved key"):t("Optional for servers without authentication")}"></label>
   ${p.key_set?`<label class="provider-clear"><input type="checkbox" id="provider-clear-key" ${p.clear_key?'checked':''}> ${t("Remove stored API key")}</label>`:''}
   ${modelField('provider',t("Available models"),p,p.model)}
+  ${p.protocol==='ollama'?`<fieldset class="processing-settings ollama-management" id="ollama-management">
+   <legend>${t("Manage Ollama models")}</legend>
+   <label class="form-field" for="ollama-download-name">${t("Ollama model name")}</label>
+   <div class="model-field-controls">
+    <input id="ollama-download-name" placeholder="qwen3:8b" maxlength="512" autocomplete="off" spellcheck="false">
+    <button type="button" class="button" id="ollama-download" disabled>${t("Download model")}</button>
+   </div>
+   <div class="workflow-pull-progress" id="ollama-download-progress" hidden>
+    <progress aria-label="${t('Downloading model…')}"></progress><span role="status"></span>
+    <button type="button" class="button" id="ollama-cancel-download" disabled>${t('Cancel download')}</button>
+   </div>
+   <p id="ollama-download-status" class="model-status" role="status"></p>
+   <p id="ollama-storage" hidden></p>
+   <label class="form-field" for="ollama-installed">${t("Installed models")}</label>
+   <div class="model-field-controls">
+    <select id="ollama-installed" disabled></select>
+    <button type="button" class="button" id="ollama-remove" disabled>${t("Remove model")}</button>
+    <button type="button" class="button" id="ollama-refresh">${t("Refresh")}</button>
+   </div>
+   <p id="ollama-management-status" class="model-status" role="status"></p>
+  </fieldset>`:''}
   <fieldset class="processing-settings"><legend>${t("OCR and visual understanding")}</legend>
   <label class="provider-clear"><input type="checkbox" id="ocr-enabled" ${processing.ocr_enabled?'checked':''}> ${t("Read scanned text locally with OCR")}</label>
-  <label class="form-field">${t("OCR languages")}<input id="ocr-languages" value="${esc(processing.ocr_languages||'eng')}" placeholder="eng+rus"></label>
-  <p id="ocr-status" role="status">${t("Checking local OCR…")}</p><details id="ocr-language-details" hidden><summary>${t("Installed OCR languages")}</summary><p id="ocr-language-list"></p></details>
+  <p id="ocr-status" role="status">${t("Checking local OCR…")}</p>
+  ${ocrLanguagePicker('ocr-language-picker')}
   <label class="form-field">${t("Vision provider")}<select id="vision-provider" aria-label="${t("Vision provider")}"><option value="">${t("Disabled")}</option>${Object.values(drafts).map(item=>`<option value="${esc(item.id)}" ${processing.vision_provider===item.id?'selected':''}>${esc(item.name||t("New custom provider"))}</option>`).join('')}</select></label>
   ${modelField('vision',t("Vision model"),drafts[processing.vision_provider],processing.vision_model)}
   <p>${t("The vision model is independent of your extraction model and uses the selected provider’s connection and key. Images and nearby text are sent only during extraction. OCR language changes apply to new uploads; re-upload older files to index their visuals.")}</p>
   </fieldset>
   <p class="notice">${t("Sessions, documents, and provider settings are saved on this PC. API keys are stored in the local database and are never returned to the browser. Selected source passages are sent to your chosen provider during extraction.")}</p>
   <div class="modal-actions"><button class="button" id="settings-cancel">${t("Cancel")}</button><button class="button dark" id="settings-save">${t("Save and use provider")}</button></div>`);
-  api('ocr').then(status=>{if(view!==currentView||!$('#ocr-status'))return;$('#ocr-status').textContent=diagnosticText(status.message);$('#ocr-language-details').hidden=!status.languages.length;$('#ocr-language-list').textContent=status.languages.join(', ')}).catch(e=>{if($('#ocr-status'))$('#ocr-status').textContent=e.message});
-  $$('[data-provider]').forEach(b=>b.onclick=()=>{capture();chosen=b.dataset.provider;show()});
+  bindOcrLanguagePicker($('#ocr-language-picker'),ocrLanguages,$('#ocr-status'),ocrStatus);
+  $$('[data-provider]').forEach(b=>b.onclick=()=>{
+   if(chosen===b.dataset.provider)return;
+   capture();
+   chosen=b.dataset.provider;
+   show('provider');
+  });
   $('#provider-add').onclick=()=>{capture();drafts.new||={id:'new',name:'',protocol:'openai',base_url:'',model:''};chosen='new';show();$('#provider-name').focus()};
   $('#provider-protocol').onchange=()=>{capture();show()};
   $('#settings-cancel').onclick=()=>$('#modal').close();
-  $('#settings-save').onclick=async()=>{capture();const button=$('#settings-save');button.disabled=true;try{await api('settings',{...drafts[chosen],...processing,provider:chosen});state.settings=await api('settings');clearCloudConfirmation();renderSettings();$('#modal').close();toast(t("Provider saved on this PC."))}catch(e){toast(e.message);button.disabled=false}};
+  $('#settings-save').onclick=async()=>{
+   const languages=[...ocrLanguages].join('+');
+   if(!languages||languages.length>150){
+    const picker=$('#ocr-language-picker');
+    picker.open=true;
+    picker.querySelector('input').focus();
+    toast(t(languages?"Choose fewer OCR languages.":"Choose at least one OCR language."));
+    return;
+   }
+   capture();
+   const button=$('#settings-save');
+   button.disabled=true;
+   try{
+    await api('settings',{...drafts[chosen],...processing,ocr_languages:languages,provider:chosen});
+    state.settings=await api('settings');
+    clearCloudConfirmation();
+    renderSettings();
+    $('#modal').close();
+    toast(t("Provider saved on this PC."));
+   }catch(e){toast(e.message);button.disabled=false}
+  };
   const refreshModels=()=>{
    $('#provider-model').innerHTML=modelOptions(p,p.model);
    $('#vision-model').innerHTML=modelOptions(drafts[processing.vision_provider],processing.vision_model);
   };
+  const syncManagement=bindOllamaModelManagement(p, (model, installed)=>{
+   capture();
+   for(const [id, list] of modelLists){
+    const draft=drafts[id];
+    if(draft.protocol==='ollama'&&draft.base_url===p.base_url){
+     list.models=installed||list.models.filter(name=>name!==model);
+    }
+   }
+   if(installed)modelLists.set(p.id,{signature:connectionSignature(p),models:installed});
+   refreshModels();
+  });
   for(const id of ['provider','vision']){
    const select=$('#'+id+'-model'), button=$('#'+id+'-fetch'), status=$('#'+id+'-model-status');
    const getProvider=()=>id==='provider'?p:drafts[processing.vision_provider];
@@ -692,7 +827,7 @@ function settingsModal(){
     }
     capture();
    };
-   button.onclick=async()=>{
+   const updateModels=async()=>{
     capture();
     const provider=getProvider(), signature=connectionSignature(provider);
     const stillCurrent=()=>view===currentView&&button.isConnected&&$('#modal').open;
@@ -702,7 +837,7 @@ function settingsModal(){
      if(!stillCurrent())return;
      capture();
      if(signature!==connectionSignature(provider)){
-      status.textContent=t("Connection changed. Fetch models again.");
+      status.textContent=t("Connection changed. Update models again.");
       return;
      }
      modelLists.set(provider.id,{signature,models});
@@ -711,19 +846,198 @@ function settingsModal(){
     }catch(error){if(stillCurrent())status.textContent=error.message}
     finally{button.disabled=false}
    };
+   button.onclick=updateModels;
+   if(id===updateField&&getProvider()?.base_url.trim())updateModels();
   }
   $('#vision-provider').onchange=()=>{
    capture();
    processing.vision_model=processing.vision_provider===state.settings.vision_provider?state.settings.vision_model:'';
-   show();
+   show('vision');
   };
   for(const field of ['base_url','api_key','clear-key']){
    const input=$('#provider-'+field);
-   if(input)input.oninput=()=>{capture();refreshModels()};
+   if(input)input.oninput=()=>{capture();refreshModels();syncManagement?.()};
   }
  };
- show();
+ show('provider');
 }
+
+const providerModelDownloads=new Map();
+
+function bindOllamaModelManagement(draft, onModelsChanged){
+ const panel=$('#ollama-management');
+ if(!panel)return;
+ const saved=state.settings.providers.find(profile=>profile.id===draft.id);
+ const select=$('#ollama-installed'), remove=$('#ollama-remove'), refresh=$('#ollama-refresh');
+ const storage=$('#ollama-storage'), status=$('#ollama-management-status');
+ const name=$('#ollama-download-name'), download=$('#ollama-download');
+ const progress=$('#ollama-download-progress'), bar=progress.querySelector('progress');
+ const label=progress.querySelector('span'), cancel=$('#ollama-cancel-download');
+ const downloadStatus=$('#ollama-download-status');
+ const isOpen=()=>panel.isConnected&&$('#modal').open;
+ const matchesSaved=()=>saved?.protocol==='ollama'&&draft.base_url===saved.base_url&&!draft.api_key?.trim()&&!draft.clear_key;
+ const downloadKey=saved?.base_url;
+ let eligible, request=0, removing=false;
+
+ function renderDownload(message, downloaded){
+  if(!isOpen())return;
+  const job=providerModelDownloads.get(downloadKey);
+  if(job)job.render=renderDownload;
+  name.disabled=!eligible||!!job;
+  if(job)name.value=job.request.model;
+  download.disabled=name.disabled||!name.value.trim();
+  progress.hidden=!job;
+  if(job){
+   cancel.disabled=!job.active||job.cancelling;
+   if(job.total>0){
+    bar.max=job.total;
+    bar.value=job.completed;
+   }else bar.removeAttribute('value');
+   const size=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1});
+   label.textContent=job.cancelling?t('Cancelling download…'):job.total>0
+    ?t('{0} of {1} MB',size.format(job.completed/1e6),size.format(job.total/1e6))
+    :t('Preparing model download…');
+  }
+  if(message)downloadStatus.textContent=message;
+  if(eligible&&downloaded)load('',true);
+ }
+
+ function showStorage(info){
+  storage.hidden=false;
+  const description=info.location==='remote'
+   ? t('Model files are stored on the Ollama server.')
+   : info.location==='environment'
+    ? t('OLLAMA_MODELS in the DocToData environment. Ollama can use a separate setting.')
+    : t('Default Ollama model folder. A custom OLLAMA_MODELS setting can override it.');
+  storage.textContent=description;
+  for(const path of info.paths){
+   const code=document.createElement('code');
+   code.textContent=path;
+   storage.append(code);
+  }
+ }
+
+ async function load(message='', downloaded=false){
+  const current=++request;
+  const stillCurrent=()=>current===request&&isOpen();
+  select.replaceChildren();
+  select.disabled=remove.disabled=refresh.disabled=true;
+  if(!eligible){
+   storage.hidden=true;
+   status.textContent=t('Save this connection to manage its models.');
+   return;
+  }
+  status.textContent=t('Loading models…');
+  try{
+   const result=await api('text-models/manage',{provider:saved.id,base_url:saved.base_url});
+   if(!stillCurrent())return;
+   showStorage(result.storage);
+   select.append(new Option(t('Choose a model…'),''),...result.installed.map(name=>new Option(name,name)));
+   if(downloaded&&!result.error)onModelsChanged(null,result.installed);
+   select.disabled=!result.installed.length;
+   status.textContent=result.error ? diagnosticText(result.error)
+    : message || (result.installed.length ? '' : t('No models installed.'));
+  }catch(error){
+   if(stillCurrent())status.textContent=error.message;
+  }finally{
+   if(stillCurrent())refresh.disabled=removing;
+  }
+ }
+
+ const sync=()=>{
+  const next=matchesSaved();
+  if(next===eligible)return;
+  eligible=next;
+  renderDownload();
+  load();
+ };
+ name.oninput=()=>renderDownload();
+ name.onkeydown=event=>{
+  if(event.key==='Enter'&&!download.disabled){event.preventDefault();download.click()}
+ };
+ cancel.onclick=async()=>{
+  const job=providerModelDownloads.get(downloadKey);
+  if(!job?.active||job.cancelling)return;
+  job.cancelling=true;
+  job.render();
+  try{
+   const result=await api('text-models/cancel',job.request);
+   if(!result.cancelled)job.cancelling=false;
+  }catch(error){
+   job.cancelling=false;
+   if(providerModelDownloads.get(downloadKey)===job)job.render(error.message);
+  }finally{
+   if(providerModelDownloads.get(downloadKey)===job)job.render();
+  }
+ };
+ download.onclick=async()=>{
+  const model=name.value.trim();
+  if(!model||!matchesSaved()||providerModelDownloads.has(downloadKey))return;
+  const job={request:{provider:saved.id,base_url:saved.base_url,model},render:renderDownload};
+  providerModelDownloads.set(downloadKey,job);
+  downloadStatus.textContent='';
+  job.render();
+  let timer, message, downloaded=false;
+  const running=()=>providerModelDownloads.get(downloadKey)===job;
+  const poll=async()=>{
+   try{
+    const result=await api('text-models/pull-status',job.request);
+    if(running()&&'total' in result){
+     Object.assign(job,{active:true,total:result.total,completed:result.completed});
+     job.cancelling ||= result.cancelling;
+     job.render();
+    }
+   }catch{
+    // The download request reports connection failures.
+   }finally{
+    if(running())timer=setTimeout(poll,500);
+   }
+  };
+  timer=setTimeout(poll,250);
+  try{
+   const result=await api('text-models/pull-provider',job.request);
+   downloaded=!result.cancelled;
+   message=t(downloaded?'Model downloaded.':'Model download cancelled.');
+   if(downloaded)refreshWorkflowModelInventory(saved.base_url);
+  }catch(error){message=error.message}
+  finally{
+   providerModelDownloads.delete(downloadKey);
+   clearTimeout(timer);
+   job.render(message,downloaded);
+   toast(message);
+  }
+ };
+ select.onchange=()=>{remove.disabled=!select.value||removing};
+ refresh.onclick=()=>load();
+ remove.onclick=async()=>{
+  const model=select.value;
+  if(!model||removing||!matchesSaved())return;
+  if(!window.confirm(t('Remove {0} from {1}? You will need to download it again to use it.',model,saved.base_url)))return;
+  removing=true;
+  select.disabled=remove.disabled=refresh.disabled=true;
+  status.textContent=t('Removing model…');
+  try{
+   await api('text-models/remove',{provider:saved.id,base_url:saved.base_url,model});
+   refreshWorkflowModelInventory(saved.base_url);
+   if(isOpen()){
+    onModelsChanged(model);
+    if(eligible)await load(t('Model removed.'));
+   }
+  }catch(error){
+   if(isOpen()&&eligible)status.textContent=error.message;
+  }finally{
+   removing=false;
+   if(isOpen()&&eligible){
+    select.disabled=!select.options[1];
+    remove.disabled=!select.value;
+    refresh.disabled=false;
+   }
+  }
+ };
+ sync();
+ return sync;
+}
+
 async function openPdfSource(source,ref,values=[],page=null){
  const token=++pdfViewerToken,documentId=source.document_id||ref.split(':')[0],chunkId=source.id||ref.split(':')[1];
  $('#evidence-body').innerHTML=`<div class="empty-state">${t("Loading original PDF page…")}</div>`;
@@ -876,4 +1190,5 @@ document.addEventListener('app-language-change',()=>{
  $('#toast').classList.add('hidden');
 });
 
+initTextWorkflows();
 init();

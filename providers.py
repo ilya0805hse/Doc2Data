@@ -18,6 +18,18 @@ PRESETS = [
 ]
 
 
+DEEPSEEK_TEXT_ONLY_MODELS = ('deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner')
+DEEPSEEK_VISION_MODEL = 'deepseek-flash'
+
+
+def is_official_deepseek(profile):
+    return urlsplit(profile['base_url']).hostname == 'api.deepseek.com'
+
+
+def image_input_supported(profile, model):
+    return not (is_official_deepseek(profile) and model.lower() in DEEPSEEK_TEXT_ONLY_MODELS)
+
+
 def normalize(config):
     config = copy.deepcopy(config)
     if 'providers' not in config:
@@ -49,7 +61,19 @@ def public_settings(config):
     for profile in result['providers']:
         profile['key_set'] = bool(api_key(profile))
         profile.pop('api_key', None)
+        if is_official_deepseek(profile):
+            profile['suggested_vision_model'] = DEEPSEEK_VISION_MODEL
+            profile['text_only_models'] = DEEPSEEK_TEXT_ONLY_MODELS
     return result
+
+
+def is_loopback(host):
+    if host in ('localhost', 'localhost.'):
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def remote_extraction_targets(config, mode):
@@ -63,14 +87,8 @@ def remote_extraction_targets(config, mode):
 
     targets = []
     for kind, profile, model in candidates:
-        host = urlsplit(profile['base_url']).hostname
-        if host in ('localhost', 'localhost.'):
+        if is_loopback(urlsplit(profile['base_url']).hostname):
             continue
-        try:
-            if ip_address(host).is_loopback:
-                continue
-        except ValueError:
-            pass
         targets.append(dict(kind=kind, provider=profile['id'], name=profile['name'],
                             model=model, endpoint=profile['base_url']))
     return targets
@@ -152,7 +170,7 @@ def anthropic_payload(model, messages, tools):
                 tools=[dict(name=t['function']['name'], description=t['function']['description'], input_schema=t['function']['parameters']) for t in tools])
 
 
-def discover_models(config, body):
+def discover_models(config, body, *, image_input=False):
     """Fetch models using a draft connection, without saving or activating it."""
     saved = next((p for p in normalize(config)['providers'] if p['id'] == body.get('provider')), None)
     draft = dict(body, name=body.get('name') or 'Custom provider', model='discovery')
@@ -187,8 +205,13 @@ def discover_models(config, body):
                 raise ValueError('The provider returned an invalid model list.')
             for item in items:
                 name = item.get('name' if protocol == 'ollama' else 'id') if isinstance(item, dict) else None
-                if isinstance(name, str) and name.strip():
-                    names.add(name)
+                if not isinstance(name, str) or not name.strip():
+                    continue
+                if image_input:
+                    modalities = item.get('input_modalities')
+                    if not image_input_supported(profile, name) or (isinstance(modalities, list) and 'image' not in modalities):
+                        continue
+                names.add(name)
             if protocol != 'anthropic' or not data.get('has_more'):
                 return sorted(names)
             next_cursor = data.get('last_id')
