@@ -4,9 +4,12 @@ A local-first, OpenCode-inspired workspace for extracting structured, source-lin
 
 ## Run
 
-On macOS, double-click **Open DocToData.command** (or its desktop shortcut). It opens Terminal, creates `.venv` if needed, checks package versions and imports, installs missing Python requirements, checks Tesseract and the configured OCR languages, starts the server, and opens your default browser once it is ready. With Homebrew available, missing Python/Tesseract/language packs are installed automatically. First-time installation requires internet access. Without Homebrew, missing optional OCR is reported; missing Python requires installing Python first.
+- **macOS** — Double-click **Open DocToData.app**. The existing **Open DocToData.command** also works. If Homebrew is available, the launcher can install missing Python and Tesseract components.
+- **Windows** — Install Python 3.10 or newer, then double-click **Open DocToData.cmd**. For a desktop shortcut with the DocToData logo, create a shortcut to the launcher and choose **Properties → Change Icon**. Select `static/DocToData.ico` from this folder. For optional OCR, make Tesseract available on PATH.
 
-Keep the Terminal window open while using the app; press **Control+C** to stop it. Opening the shortcut again reuses an already-running DocToData server. Model-provider configuration and model downloads remain separate. For a dependency check without starting the app, run `./"Open DocToData.command" --check-only`.
+Keep the launchers with the project files. Both create a local Python environment as needed, install missing dependencies, and open the default browser once the local server is ready. First-time dependency installation requires internet access. Leave the launch window open while working and press **Ctrl+C** to stop the server. Opening a launcher again reuses a running DocToData server on the configured port.
+
+For a dependency check without starting the server, pass `--check-only` to **Open DocToData.command** or **Open DocToData.cmd** from a terminal.
 
 Manual startup:
 

@@ -1,4 +1,4 @@
-"""Dependency checks and browser startup for the macOS double-click launcher."""
+"""Dependency checks and browser startup for the double-click launchers."""
 import importlib
 import importlib.metadata
 import json
@@ -61,13 +61,16 @@ def check_ocr():
     if not config.get('ocr_enabled', True):
         say('OCR is disabled in your settings.')
         return
-    brew = shutil.which('brew')
+    brew = shutil.which('brew') if sys.platform == 'darwin' else None
     if not shutil.which('tesseract') and brew:
         say('Installing Tesseract for local OCR…')
         subprocess.run([brew, 'install', 'tesseract'], check=True)
     executable = shutil.which('tesseract')
     if not executable:
-        say('Optional OCR is unavailable. Install Homebrew and reopen this launcher to install Tesseract automatically.')
+        if sys.platform == 'darwin':
+            say('Optional OCR is unavailable. Install Homebrew and reopen this launcher to install Tesseract automatically.')
+        else:
+            say('Optional OCR is unavailable. Install Tesseract and add it to PATH to enable OCR.')
         return
     requested = set(config.get('ocr_languages', 'eng').split('+'))
     def languages():
@@ -94,6 +97,13 @@ def is_doctodata(url):
         return False
 
 
+def open_browser(url):
+    if sys.platform == 'win32':
+        os.startfile(url)
+    else:
+        subprocess.run(['/usr/bin/open', url], check=True)
+
+
 def main():
     os.chdir(ROOT)
     check_dependencies()
@@ -106,12 +116,12 @@ def main():
     url = f'http://127.0.0.1:{port}'
     if is_doctodata(url):
         say('DocToData is already running. Opening your browser…')
-        subprocess.run(['/usr/bin/open', url], check=True)
+        open_browser(url)
         return
     with socket.socket() as probe:
         if probe.connect_ex(('127.0.0.1', port)) == 0:
             raise RuntimeError(f'Port {port} is used by another application. Set PORT to a free port and try again.')
-    say('Starting DocToData. Keep this Terminal window open; press Control+C to stop.')
+    say('Starting DocToData. Keep this window open; press Ctrl+C to stop.')
     process = subprocess.Popen([sys.executable, '-u', str(ROOT / 'server.py')], cwd=ROOT)
     try:
         deadline = time.monotonic() + 30
@@ -120,7 +130,7 @@ def main():
                 raise RuntimeError(f'Server exited with code {process.returncode}. See its message above.')
             if is_doctodata(url):
                 say('Ready: ' + url)
-                subprocess.run(['/usr/bin/open', url], check=True)
+                open_browser(url)
                 process.wait()
                 return
             time.sleep(.25)
