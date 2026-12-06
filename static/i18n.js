@@ -4,6 +4,7 @@ const russianMessages = new Map(Object.entries({
   "Document workspace": "Работа с документами",
   "Local workspace": "Локальная рабочая область",
   "Help": "Справка",
+  "Dark theme": "Тёмная тема",
   "Collapse explorer panel": "Свернуть панель навигации",
   "Toggle evidence panel": "Показать или скрыть панель источников",
   "EXPLORER": "НАВИГАЦИЯ",

@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const paths={panel:'M3 4h18v16H3z M14 4v16',folder:'M3 6h7l2 2h9v12H3z',chat:'M3 4h18v13H8l-5 4z M7 9h10 M7 13h6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',files:'M8 3h8l4 4v14H8z M16 3v5h4 M4 17H3V3h2 M11 12h6 M11 16h6',history:'M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v6l4 2',sliders:'M4 3v6m0 4v8 M12 3v11m0 4v3 M20 3v3m0 4v11 M1 9h6v4H1z M9 14h6v4H9z M17 6h6v4h-6z',terminal:'M3 4h18v16H3z M6 8l4 4-4 4 M13 16h5',shield:'M12 2l8 4v6c0 5-8 10-8 10S4 17 4 12V6z M8 12l3 3 5-6',settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',plus:'M12 5v14 M5 12h14',table:'M3 4h18v16H3z M3 9h18 M3 14h18 M9 4v16',cpu:'M6 6h12v12H6z M9 9h6v6H9z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4',lock:'M6 10h12v11H6z M8 10V6a4 4 0 0 1 8 0v4',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',info:'M12 11v6 M12 7v1 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',code:'M8 5l-7 7 7 7 M16 5l7 7-7 7 M14 3l-4 18',link:'M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3 M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3',download:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',sparkles:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z M20 2v4 M18 4h4',chevron:'M6 9l6 6 6-6',arrow:'M4 12h16 M14 6l6 6-6 6'};
+const paths={moon:'M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',panel:'M3 4h18v16H3z M14 4v16',folder:'M3 6h7l2 2h9v12H3z',chat:'M3 4h18v13H8l-5 4z M7 9h10 M7 13h6',grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',files:'M8 3h8l4 4v14H8z M16 3v5h4 M4 17H3V3h2 M11 12h6 M11 16h6',history:'M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v6l4 2',sliders:'M4 3v6m0 4v8 M12 3v11m0 4v3 M20 3v3m0 4v11 M1 9h6v4H1z M9 14h6v4H9z M17 6h6v4h-6z',terminal:'M3 4h18v16H3z M6 8l4 4-4 4 M13 16h5',shield:'M12 2l8 4v6c0 5-8 10-8 10S4 17 4 12V6z M8 12l3 3 5-6',settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',plus:'M12 5v14 M5 12h14',table:'M3 4h18v16H3z M3 9h18 M3 14h18 M9 4v16',cpu:'M6 6h12v12H6z M9 9h6v6H9z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4',lock:'M6 10h12v11H6z M8 10V6a4 4 0 0 1 8 0v4',upload:'M12 16V3 M7 8l5-5 5 5 M4 15v5h16v-5',info:'M12 11v6 M12 7v1 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',code:'M8 5l-7 7 7 7 M16 5l7 7-7 7 M14 3l-4 18',link:'M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3 M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3',download:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',sparkles:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z M20 2v4 M18 4h4',chevron:'M6 9l6 6 6-6',arrow:'M4 12h16 M14 6l6 6-6 6'};
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.files}"/></svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -97,14 +97,28 @@ function refreshActivityTimers(){
 }
 function activityHTML(turn){let events=turn.events?.length?turn.events:turn.result?.events||[];if(!events.length&&turn.status!=='running')return '';const status=turn.status;return `<div class="activity-frame"><details class="activity-block" ${status==='running'?'open':''}><summary>${statusIcon(status)}${status==='running'?t("Agent is working"):status==='error'?t("Run failed"):t("{0} steps completed", events.length)}</summary><div class="activity-list">${events.map((e,i)=>{let st=e.status||((e.title==='Run ended')?'error':'complete');if(status!=='running'&&st==='running')st=status==='error'?'error':'complete';return `<div class="activity-item">${statusIcon(st)}<div><strong>${esc(t(e.title))}</strong><small>${esc(activityDetail(e))}</small></div></div>`}).join('')}</div></details>${activityTimerHTML(turn)}</div>`}
 function cellRefs(row,j){return row.cell_references?.[j]||row.references||[]}
+function renderAnswerMath(tex, displayMode){
+ if(!window.katex||!tex.trim()||tex.length>16000)return null;
+ try{
+  const math=window.katex.renderToString(tex.trim(),{
+   output:'mathml',displayMode,trust:false,maxExpand:500,maxSize:20
+  });
+  return displayMode?`<span class="answer-math-display">${math}</span>`:math;
+ }catch(error){
+  if(!(error instanceof window.katex.ParseError||error instanceof RangeError))throw error;
+  return null;
+ }
+}
 function renderAnswerMarkdown(markdown, renderCitation){
- const inlinePattern=/`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\[(\d+)\]/g;
+ const inlinePattern=/`([^`\n]+)`|(?<!\\)\\\(([^\n`]+?)\\\)|(?<![\\$])\$(?![\s$])((?:\\.|[^\\$`\n])+?)(?<!\s)\$(?![\d$])|(?<![\\$])\$\$([^\n`]+?)(?<!\\)\$\$|(?<!\\)\\\[([^\n`]+?)\\\]|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\[(\d+)\]/g;
  function inline(line){
   let html='',end=0;
   for(const token of line.matchAll(inlinePattern)){
-   const [literal,code,bold,altBold,italics,altItalics,link,url,citation]=token;
+   const [literal,code,parenMath,dollarMath,blockDollars,blockBrackets,bold,altBold,italics,altItalics,link,url,citation]=token;
+   const math=parenMath||dollarMath||blockDollars||blockBrackets;
    html+=esc(line.slice(end,token.index));
    if(code)html+=`<code>${esc(code)}</code>`;
+   else if(math)html+=renderAnswerMath(math,Boolean(blockDollars||blockBrackets))??esc(literal);
    else if(bold||altBold)html+=`<strong>${inline(bold||altBold)}</strong>`;
    else if(italics||altItalics)html+=`<em>${inline(italics||altItalics)}</em>`;
    else if(link)html+=`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`;
@@ -117,19 +131,47 @@ function renderAnswerMarkdown(markdown, renderCitation){
  const listItem=/^\s*(?:([-+*])|(\d+)\.)\s+(.+)$/;
  const lines=markdown.replace(/\r\n?/g,'\n').split('\n');
  const blocks=[],paragraph=[];
+ const codeBlock=code=>`<pre><code>${esc(code)}</code></pre>`;
  const flush=()=>{if(paragraph.length)blocks.push(`<p>${paragraph.splice(0).map(inline).join('<br>')}</p>`)};
  for(let i=0;i<lines.length;i++){
   const line=lines[i];
   const heading=line.match(/^\s*(#{1,6})\s+(.+)$/);
   const item=line.match(listItem);
-  const fence=line.match(/^\s*(`{3,}|~{3,})/);
+  const fence=line.match(/^\s*(`{3,}|~{3,})\s*(\S*)/);
+  const mathStart=line.match(/^\s*(\$\$|\\\[)(.*)$/);
   const headers=line.includes('|')?cells(line):[];
   const separator=lines[i+1]?.includes('|')?cells(lines[i+1]):[];
   if(fence){
    flush();
    const code=[], closing=new RegExp('^\\s*'+fence[1][0]+'{'+fence[1].length+',}\\s*$');
    while(++i<lines.length&&!closing.test(lines[i]))code.push(lines[i]);
-   blocks.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+   const tex=code.join('\n');
+   const language=fence[2].toLowerCase();
+   const isMath=/^(latex|tex|math)$/.test(language)
+    ||(!language&&/\\(?:[dt]?frac|sqrt|overline|left|right|sum|prod|int|begin)\b/.test(tex));
+   blocks.push((isMath&&renderAnswerMath(tex,true))||codeBlock(tex));
+  }else if(mathStart){
+   const close=mathStart[1]==='$$'?/(?<!\\)\$\$/:/(?<!\\)\\\]/;
+   const formula=[];
+   let j=i, part=mathStart[2];
+   let end=part.search(close);
+   while(end<0&&j+1<lines.length&&!/^\s*(?:`{3,}|~{3,}|\\\[)/.test(lines[j+1])){
+    formula.push(part);
+    part=lines[++j];
+    end=part.search(close);
+   }
+   if(end<0){
+    paragraph.push(line);
+    continue;
+   }
+   flush();
+   formula.push(part.slice(0,end));
+   const rendered=renderAnswerMath(formula.join('\n'),true);
+   const tailOffset=(j===i?line.length-part.length:0)+end+2;
+   blocks.push(rendered??codeBlock([...lines.slice(i,j),lines[j].slice(0,tailOffset)].join('\n')));
+   const tail=part.slice(end+2).trim();
+   if(tail)paragraph.push(tail);
+   i=j;
   }else if(headers.length&&headers.length===separator.length&&separator.every(cell=>/^:?-{3,}:?$/.test(cell))){
    flush();
    const rows=[];
