@@ -151,6 +151,8 @@ def model_page(image, config, profile, provider_call, structured, native_prompt,
     response = provider_call(config, [message], tools=[], include_finish_reason=True, **options)
     reason = response.get('finish_reason')
     if reason in ('length', 'max_tokens'):
+        if profile['protocol'] == 'ollama':
+            raise ValueError('The model reached its output limit before completing the page. Try increasing the context window in Ollama or switching to another image-capable model.')
         raise ValueError('The model reached its output limit before completing the page. Try another image-capable model.')
     if response.get('refusal') or reason in ('content_filter', 'refusal'):
         raise ValueError('The model refused to transcribe the page.')

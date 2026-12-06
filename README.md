@@ -6,7 +6,7 @@ For scripts and integrations, see the [local HTTP API guide](API.md) for a runna
 
 ## Run
 
-- **macOS** — Double-click **Open DocToData.app**. The existing **Open DocToData.command** also works. With Homebrew available, the launcher installs Tesseract and the full `tesseract-lang` collection automatically.
+- **macOS** — Double-click **Open DocToData.command** in Finder. If you downloaded a ZIP, extract it first. To launch from Terminal, type `/bin/zsh ` with a trailing space, drag **Open DocToData.command** into Terminal, then press Return. With Homebrew available, the launcher installs Tesseract and the full `tesseract-lang` collection automatically.
 - **Windows** — Install Python 3.10 or newer, then double-click **Open DocToData.cmd**. For a desktop shortcut with the DocToData logo, create a shortcut to the launcher and choose **Properties → Change Icon**. Select `static/DocToData.ico` from this folder. If Tesseract is missing, the launcher installs it with Windows Package Manager (WinGet). It also downloads the full Tesseract language and script collection into the DocToData data directory. Windows may prompt for administrator approval.
 
 Keep the launchers with the project files. Both create a local Python environment as needed, install missing dependencies, and open the default browser once the local server is ready. First-time dependency installation requires internet access. Leave the launch window open while working and press **Ctrl+C** to stop the server. Opening a launcher again reuses a running DocToData server on the configured port.

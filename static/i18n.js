@@ -96,6 +96,7 @@ const russianMessages = new Map(Object.entries({
   "{0} (text only)": "{0} (только текст)",
   "{0} does not accept images on DeepSeek. Choose deepseek-flash for image transcription.": "Модель {0} в DeepSeek не принимает изображения. Для распознавания выберите deepseek-flash.",
   "The model reached its output limit before completing the page. Try another image-capable model.": "Модель достигла лимита ответа до завершения страницы. Попробуйте другую модель с поддержкой изображений.",
+  "The model reached its output limit before completing the page. Try increasing the context window in Ollama or switching to another image-capable model.": "Модель достигла лимита ответа до завершения страницы. Попробуйте увеличить размер контекстного окна в Ollama или выбрать другую модель с поддержкой изображений.",
   "The model refused to transcribe the page.": "Модель отказалась распознавать страницу.",
   "The model returned reasoning without a transcript. Try another image-capable model.": "Модель вернула рассуждения без распознанного текста. Попробуйте другую модель с поддержкой изображений.",
   "The model returned image markup without text. Try another image-capable model or Classic OCR.": "Модель вернула разметку изображения без текста. Попробуйте другую модель или обычное OCR.",
