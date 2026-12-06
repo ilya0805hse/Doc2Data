@@ -506,6 +506,7 @@ const russianMessages = new Map(Object.entries({
   "Cannot reach the provider. Check the base URL and connection, or enter a model manually.": "Не удалось подключиться к провайдеру. Проверьте базовый URL и подключение или введите модель вручную.",
   "The provider returned an invalid model list. Enter a model manually.": "Провайдер вернул некорректный список моделей. Введите модель вручную.",
   "Tesseract is not installed. Install Tesseract and language packs, then restart the server.": "Установите Tesseract и языковые пакеты, затем перезапустите сервер.",
+  "Missing OCR language packs.": "Языковые пакеты OCR не найдены.",
   "Local Tesseract OCR is ready.": "Локальный OCR через Tesseract готов к работе.",
   "Tesseract could not start. Check its installation and language packs.": "Не удалось запустить Tesseract. Проверьте установку и языковые пакеты.",
   "OCR languages must be language codes separated by + (for example eng+rus).": "Укажите коды языков OCR через +, например eng+rus.",

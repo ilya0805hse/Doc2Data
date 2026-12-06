@@ -15,7 +15,7 @@ if [[ ! -x .venv/bin/python ]]; then
     fi
     python3 -m venv .venv || { read '?Could not create the Python environment. Press Return to close.'; exit 1; }
 fi
-.venv/bin/python scripts/launch.py "$@"
+.venv/bin/python -m scripts.launch "$@"
 result=$?
 if (( result != 0 )); then
     read '?DocToData could not start. Review the message above; press Return to close.'

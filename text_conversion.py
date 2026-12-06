@@ -17,6 +17,7 @@ import pymupdf
 import extraction_models
 import ingestion
 import lightonocr
+from local_ocr import find_tesseract, tesseract_command
 from pdf_sources import PDF_LOCK
 
 OFFICE_FORMATS = {'.docx', '.xlsx', '.xls', '.csv', '.txt'}
@@ -46,12 +47,12 @@ def validate_source(name, raw):
     return suffix
 
 
-def run_conversion_command(command, timeout, check_cancelled):
+def run_conversion_command(command, timeout, check_cancelled, *, stdin=None, cwd=None):
     if check_cancelled is None:
-        return subprocess.run(command, capture_output=True, check=True, timeout=timeout)
+        return subprocess.run(command, capture_output=True, check=True, timeout=timeout, stdin=stdin, cwd=cwd)
     check_cancelled()
     separate_group = os.name != 'nt'
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=separate_group) as process:
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=separate_group, stdin=stdin, cwd=cwd) as process:
         deadline = time.monotonic() + timeout
         try:
             while True:
@@ -110,10 +111,11 @@ def classic_page(image, folder, languages, searchable, *, text_only=False, check
     input_path.write_bytes(image)
     output = 'pdf' if searchable else 'txt'
     try:
-        command = ['tesseract', str(input_path), 'stdout', '-l', languages]
+        command, options = tesseract_command(find_tesseract() or 'tesseract', 'stdin', 'stdout', '-l', languages)
         if text_only:
             command.extend(['-c', 'textonly_pdf=1'])
-        result = run_conversion_command([*command, output], 90, check_cancelled)
+        with input_path.open('rb') as source:
+            result = run_conversion_command([*command, output], 90, check_cancelled, stdin=source, **options)
     except subprocess.TimeoutExpired:
         raise ValueError('OCR timed out on this image (90 seconds).') from None
     except (OSError, subprocess.CalledProcessError):

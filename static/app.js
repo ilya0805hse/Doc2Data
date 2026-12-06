@@ -664,7 +664,7 @@ function bindOcrLanguagePicker(picker, selected, status, statusRequest, {disable
  search.disabled=true;
  statusRequest.then(result=>{
   if(!picker.isConnected)return;
-  status.textContent=diagnosticText(result.message);
+  status.textContent=[diagnosticText(result.message),result.detail].filter(Boolean).join(" · ");
   search.disabled=false;
   const installed=new Set(result.languages);
   const codes=[...new Set([...installed,...selected])].sort();
