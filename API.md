@@ -171,8 +171,8 @@ Workflow statuses are `draft`, `running`, `stopping`, `stopped`, `complete`, and
 
 | Method and path | Inputs and response |
 | --- | --- |
-| `GET /api/settings` | Returns active provider and saved profiles, plus vision and OCR settings. Each profile reports `key_set` without disclosing the key. |
-| `POST /api/settings` | Saves and activates the profile identified by `provider`. Use `provider: "new"` with `name, protocol, base_url, model` to add a custom profile. Returns `{ok:true}`. |
+| `GET /api/settings` | Returns active provider and saved profiles, plus vision and OCR settings. Each profile reports `key_set` without disclosing the key. When the active extraction model is unconfigured or unavailable in Ollama, `model_error` gives the reason. |
+| `POST /api/settings` | Saves and activates the profile identified by `provider`. Use `provider: "new"` with `name, protocol, base_url, model` to add a custom profile. Ollama accepts an installed model or an empty model to save the connection before choosing one. Returns `{ok:true}`. |
 | `POST /api/models` | `provider`, optional draft connection fields (`name, protocol, base_url, api_key`) and `image_input: true` → model names without saving the draft. |
 | `GET /api/models` | Lists Ollama models from the saved Ollama URL or an explicit `?base_url=…`. |
 | `GET /api/ocr` | Returns local Tesseract availability, installed language codes, and a diagnostic message. |

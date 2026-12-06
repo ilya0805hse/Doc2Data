@@ -3,7 +3,7 @@ const paths={panel:'M3 4h18v16H3z M14 4v16',folder:'M3 6h7l2 2h9v12H3z',chat:'M3
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.files}"/></svg>`;
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state={workspaces:[],workspaceId:null,sessions:[],sessionId:null,docs:[],selected:new Set(),turns:[],settings:{provider:'ollama',model:'qwen3:8b',ollama_url:'http://localhost:11434'},tabs:{},evidence:null,visualSelections:[]};
+let state={workspaces:[],workspaceId:null,sessions:[],sessionId:null,docs:[],selected:new Set(),turns:[],settings:{provider:'ollama',model:'',providers:[]},tabs:{},evidence:null,visualSelections:[]};
 let toastTimer,loadVersion=0,pollTimer,pdfViewerToken=0,activityTimer;
 function toast(message){$('#toast').textContent=diagnosticText(message);$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),5500)}
 async function api(path,body){const r=await fetch('/api/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error ? diagnosticText(data.error) : t("Request failed")),{remoteTargets:r.status===409?data.remote_targets:null});return data}
@@ -51,7 +51,20 @@ function renderSessions(){
  $('#session-title').textContent=sessionTitle(state.sessions.find(s=>s.id===state.sessionId));
 }
 function renderDocs(){closeItemActions();$('#document-count').textContent=state.docs.length;$('#document-list').innerHTML=state.docs.length?state.docs.map(d=>`<div class="document-item"><input class="doc-checkbox" type="checkbox" aria-label="${t("Select {0}", esc(d.name))}" data-doc="${esc(d.id)}" ${state.selected.has(d.id)?'checked':''}><span class="file-icon">${esc(d.kind.toUpperCase())}</span><div class="doc-info"><button class="doc-name" data-preview="${esc(d.id)}" title="${esc(d.name)}">${esc(d.name)}</button><div class="doc-meta">${t("{0} · {1} KB{2}", d.kind==='pdf'?t("{0} pages",d.units):t("{0} passages",d.chunk_count), Math.max(1,Math.round(d.size/1024)), d.warnings?.length?` · <span title="${esc(d.warnings.map(processingWarning).join(' · '))}">${t("⚠ Processing warnings")}</span>`:'')}</div></div>${d.pinned?`<span class="session-pin" aria-label="${t("Pinned")}">◆</span>`:''}<button class="icon-button session-more" data-document-menu="${esc(d.id)}" aria-label="${t("Options for document {0}", esc(d.name))}" aria-haspopup="menu" aria-expanded="false">•••</button></div>`).join(''):`<div class="sidebar-empty">${t("Add documents to this workspace to give the agent context.")}</div>`;$$('[data-doc]').forEach(b=>b.onchange=()=>{b.checked?state.selected.add(b.dataset.doc):state.selected.delete(b.dataset.doc);updateComposer()});$$('[data-preview]').forEach(b=>b.onclick=()=>previewDocument(b.dataset.preview));$$('[data-document-menu]').forEach(b=>b.onclick=()=>openItemActions('documents',state.docs.find(d=>d.id===b.dataset.documentMenu),b));updateComposer()}
-function updateComposer(){renderOutputControls();renderVisualSelections();const run=activeRun();$('#run-btn').classList.toggle('is-running',!!run);$('#run-btn').innerHTML=run?'■':icon('arrow');$('#run-btn').title=run?t("Stop extraction"):t("Run extraction");$('#run-btn').setAttribute('aria-label',run?t("Stop extraction"):t("Run extraction"));$('#prompt').disabled=!!run;$('#context-count').textContent=t("{0} of {1} documents selected", state.selected.size, state.docs.length);$('#run-btn').disabled=!state.workspaceId;$('#composer-model-name').textContent=state.settings.model}
+function updateComposer(){
+ renderOutputControls();renderVisualSelections();
+ const run=activeRun(), {model,model_error:error}=state.settings;
+ const runButton=$('#run-btn');
+ runButton.classList.toggle('is-running',!!run);
+ runButton.innerHTML=run?'■':icon('arrow');
+ runButton.title=run?t("Stop extraction"):t("Run extraction");
+ runButton.setAttribute('aria-label',runButton.title);
+ runButton.disabled=!state.workspaceId;
+ $('#prompt').disabled=!!run;
+ $('#context-count').textContent=t("{0} of {1} documents selected",state.selected.size,state.docs.length);
+ $('#composer-model-name').textContent=(!error&&model)||t("Choose a model");
+ $('#composer-model').title=error?diagnosticText(error):'';
+}
 function renderSettings(){updateComposer();renderTextWorkbench()}
 function activityElapsed(turn,now=Date.now()){
  const events=turn.events?.length?turn.events:turn.result?.events||[];
@@ -583,6 +596,7 @@ function showCloudConfirmation(request,targets,focus=true){
 }
 async function submitExtraction(confirmedRemoteTargets){
  if(submittingRun)return;
+ if(!state.settings.model||state.settings.model_error){settingsModal();return}
  const request=extractionRequest(), draft=outputDraft();
  if(request.output_mode==='strict'&&!request.output_template){openOutputEditor();return}
  if(!request.prompt&&!request.output_template){toast(t("Describe what you want to extract."));return}
@@ -664,7 +678,7 @@ function bindOcrLanguagePicker(picker, selected, status, statusRequest, {disable
  search.disabled=true;
  statusRequest.then(result=>{
   if(!picker.isConnected)return;
-  status.textContent=diagnosticText(result.message);
+  status.textContent=[diagnosticText(result.message),result.detail].filter(Boolean).join(" · ");
   search.disabled=false;
   const installed=new Set(result.languages);
   const codes=[...new Set([...installed,...selected])].sort();
@@ -705,20 +719,32 @@ function bindOcrLanguagePicker(picker, selected, status, statusRequest, {disable
  }).catch(error=>{if(picker.isConnected)status.textContent=error.message});
 }
 
+function ollamaModelTag(name){
+ return (name.split('/').pop().includes(':')?name:name+':latest').toLowerCase();
+}
+
+function matchesOllamaConnection(draft,saved){
+ return saved?.protocol==='ollama'&&draft.protocol==='ollama'&&draft.base_url===saved.base_url&&!draft.api_key?.trim()&&!draft.clear_key;
+}
+
 function settingsModal(){
+ if(!state.settings.providers.length)return;
  let chosen=state.settings.provider, view=0;
  const modelLists=new Map();
  const connectionSignature=p=>JSON.stringify([p.protocol,p.base_url,p.api_key||'',!!p.clear_key]);
- const modelOptions=(provider,value)=>{
+ const modelOptions=(id,provider,value)=>{
   const cached=modelLists.get(provider?.id);
   const models=cached&&cached.signature===connectionSignature(provider)?cached.models:[];
+  if(id==='provider'&&provider?.protocol==='ollama'){
+   return `<option value="">${t("Choose a model…")}</option>`+models.map(name=>`<option value="${esc(name)}" ${value&&ollamaModelTag(name)===ollamaModelTag(value)?'selected':''}>${esc(name)}</option>`).join('');
+  }
   const names=[...new Set([value,...models].filter(Boolean))];
   return `<option value="">${t("Choose a model…")}</option>`+names.map(name=>`<option value="${esc(name)}" ${name===value?'selected':''}>${esc(name)}</option>`).join('')+`<option>${t("+ Add new model")}</option>`;
  };
  const modelField=(id,label,provider,value)=>`
   <div class="form-field model-field"><label for="${id}-model">${label}</label>
    <div class="model-field-controls">
-    <select id="${id}-model" ${provider?'':'disabled'}>${modelOptions(provider,value)}</select>
+    <select id="${id}-model" ${provider?'':'disabled'}>${modelOptions(id,provider,value)}</select>
     <button type="button" class="button" id="${id}-fetch" ${provider?'':'disabled'}>${t("Update models")}</button>
    </div>
    <p id="${id}-model-status" class="model-status" role="status"></p>
@@ -727,7 +753,7 @@ function settingsModal(){
  const ocrLanguages=new Set((processing.ocr_languages||'eng').split('+'));
  const ocrStatus=api('ocr');
  const drafts=Object.fromEntries(state.settings.providers.map(p=>[p.id,{...p}]));
- const capture=()=>{if($('#ocr-enabled')){processing.ocr_enabled=$('#ocr-enabled').checked;processing.vision_provider=$('#vision-provider').value;processing.vision_model=$('#vision-model').value}const p=drafts[chosen];for(const field of ['name','model','base_url','protocol','api_key']){const input=$('#provider-'+field);if(input)p[field]=input.value}p.clear_key=$('#provider-clear-key')?.checked||false};
+ const capture=()=>{if($('#ocr-enabled')){processing.ocr_enabled=$('#ocr-enabled').checked;processing.vision_provider=$('#vision-provider').value;processing.vision_model=$('#vision-model').value}const p=drafts[chosen];for(const field of ['name','base_url','protocol','api_key']){const input=$('#provider-'+field);if(input)p[field]=input.value}p.clear_key=$('#provider-clear-key')?.checked||false};
  const show=(updateField)=>{
   const p=drafts[chosen], currentView=++view;
   modal(t("Model providers"),`<p>${t("Choose a provider or add your own connection.")}</p><div class="provider-options" aria-label="${t("Providers")}">${Object.values(drafts).map(item=>`<button class="provider-option ${chosen===item.id?'selected':''}" data-provider="${esc(item.id)}" aria-pressed="${chosen===item.id}"><span>${esc(item.name||t("New custom provider"))}</span><small>${item.id===state.settings.provider?t("Active · "):''}${item.protocol==='ollama'?t("Local model"):t("Cloud / custom API")}</small></button>`).join('')}</div><button class="button" id="provider-add">${t("+ Add custom provider")}</button>
@@ -801,29 +827,40 @@ function settingsModal(){
    }catch(e){toast(e.message);button.disabled=false}
   };
   const refreshModels=()=>{
-   $('#provider-model').innerHTML=modelOptions(p,p.model);
-   $('#vision-model').innerHTML=modelOptions(drafts[processing.vision_provider],processing.vision_model);
+   $('#provider-model').innerHTML=modelOptions('provider',p,p.model);
+   $('#vision-model').innerHTML=modelOptions('vision',drafts[processing.vision_provider],processing.vision_model);
   };
-  const syncManagement=bindOllamaModelManagement(p, (model, installed)=>{
+  const saved=state.settings.providers.find(profile=>profile.id===p.id);
+  const savedConnection=()=>matchesOllamaConnection(p,saved);
+  const updateOllamaModels=(installed,error)=>{
    capture();
-   for(const [id, list] of modelLists){
-    const draft=drafts[id];
-    if(draft.protocol==='ollama'&&draft.base_url===p.base_url){
-     list.models=installed||list.models.filter(name=>name!==model);
-    }
-   }
-   if(installed)modelLists.set(p.id,{signature:connectionSignature(p),models:installed});
+   modelLists.set(p.id,{signature:connectionSignature(p),models:installed});
    refreshModels();
-  });
+   const missing='The selected Ollama model is not installed. Choose or download a model in Model providers.';
+   const hasModel=model=>installed.some(name=>ollamaModelTag(name)===ollamaModelTag(model));
+   const status=$('#provider-model-status');
+   status.textContent=error?diagnosticText(error):p.model&&!hasModel(p.model)?t(missing):'';
+   if(savedConnection()&&chosen===state.settings.provider&&state.settings.model){
+    state.settings.model_error=error||(hasModel(state.settings.model)?'':missing);
+    updateComposer();
+   }
+  };
+  const syncManagement=bindOllamaModelManagement(p,updateOllamaModels);
+  if(savedConnection()&&chosen===state.settings.provider&&state.settings.model&&state.settings.model_error){
+   $('#provider-model-status').textContent=diagnosticText(state.settings.model_error);
+  }
   for(const id of ['provider','vision']){
    const select=$('#'+id+'-model'), button=$('#'+id+'-fetch'), status=$('#'+id+'-model-status');
    const getProvider=()=>id==='provider'?p:drafts[processing.vision_provider];
    select.onchange=()=>{
-    if(select.selectedIndex===select.options.length-1){
+    if(!(id==='provider'&&p.protocol==='ollama')&&select.selectedIndex===select.options.length-1){
      const name=window.prompt(id==='vision'?t("Enter an image-capable model name"):t("Enter a tool-capable model name"))?.trim();
      if(id==='provider')p.model=name||p.model;
      else processing.vision_model=name||processing.vision_model;
      refreshModels();
+    }else if(id==='provider'){
+     p.model=select.value;
+     status.textContent='';
     }
     capture();
    };
@@ -840,14 +877,19 @@ function settingsModal(){
       status.textContent=t("Connection changed. Update models again.");
       return;
      }
-     modelLists.set(provider.id,{signature,models});
-     refreshModels();
-     status.textContent=models.length?t("{0} models found.", models.length):t("No models returned. You can add a model manually.");
+     if(id==='provider'&&provider.protocol==='ollama'){
+      updateOllamaModels(models);
+      if(!status.textContent)status.textContent=models.length?t("{0} models found.",models.length):t("No models installed.");
+     }else{
+      modelLists.set(provider.id,{signature,models});
+      refreshModels();
+      status.textContent=models.length?t("{0} models found.", models.length):t("No models returned. You can add a model manually.");
+     }
     }catch(error){if(stillCurrent())status.textContent=error.message}
     finally{button.disabled=false}
    };
    button.onclick=updateModels;
-   if(id===updateField&&getProvider()?.base_url.trim())updateModels();
+   if(id===updateField&&getProvider()?.base_url.trim()&&!(id==='provider'&&savedConnection()))updateModels();
   }
   $('#vision-provider').onchange=()=>{
    capture();
@@ -859,7 +901,7 @@ function settingsModal(){
    if(input)input.oninput=()=>{capture();refreshModels();syncManagement?.()};
   }
  };
- show('provider');
+ show();
 }
 
 const providerModelDownloads=new Map();
@@ -875,7 +917,7 @@ function bindOllamaModelManagement(draft, onModelsChanged){
  const label=progress.querySelector('span'), cancel=$('#ollama-cancel-download');
  const downloadStatus=$('#ollama-download-status');
  const isOpen=()=>panel.isConnected&&$('#modal').open;
- const matchesSaved=()=>saved?.protocol==='ollama'&&draft.base_url===saved.base_url&&!draft.api_key?.trim()&&!draft.clear_key;
+ const matchesSaved=()=>matchesOllamaConnection(draft,saved);
  const downloadKey=saved?.base_url;
  let eligible, request=0, removing=false;
 
@@ -899,7 +941,7 @@ function bindOllamaModelManagement(draft, onModelsChanged){
     :t('Preparing model download…');
   }
   if(message)downloadStatus.textContent=message;
-  if(eligible&&downloaded)load('',true);
+  if(eligible&&downloaded)load();
  }
 
  function showStorage(info){
@@ -917,7 +959,7 @@ function bindOllamaModelManagement(draft, onModelsChanged){
   }
  }
 
- async function load(message='', downloaded=false){
+ async function load(message=''){
   const current=++request;
   const stillCurrent=()=>current===request&&isOpen();
   select.replaceChildren();
@@ -933,7 +975,7 @@ function bindOllamaModelManagement(draft, onModelsChanged){
    if(!stillCurrent())return;
    showStorage(result.storage);
    select.append(new Option(t('Choose a model…'),''),...result.installed.map(name=>new Option(name,name)));
-   if(downloaded&&!result.error)onModelsChanged(null,result.installed);
+   onModelsChanged(result.installed,result.error);
    select.disabled=!result.installed.length;
    status.textContent=result.error ? diagnosticText(result.error)
     : message || (result.installed.length ? '' : t('No models installed.'));
@@ -1020,7 +1062,6 @@ function bindOllamaModelManagement(draft, onModelsChanged){
    await api('text-models/remove',{provider:saved.id,base_url:saved.base_url,model});
    refreshWorkflowModelInventory(saved.base_url);
    if(isOpen()){
-    onModelsChanged(model);
     if(eligible)await load(t('Model removed.'));
    }
   }catch(error){

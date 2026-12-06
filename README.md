@@ -6,8 +6,8 @@ For scripts and integrations, see the [local HTTP API guide](API.md) for a runna
 
 ## Run
 
-- **macOS** — Double-click **Open DocToData.app**. The existing **Open DocToData.command** also works. If Homebrew is available, the launcher can install missing Python and Tesseract components.
-- **Windows** — Install Python 3.10 or newer, then double-click **Open DocToData.cmd**. For a desktop shortcut with the DocToData logo, create a shortcut to the launcher and choose **Properties → Change Icon**. Select `static/DocToData.ico` from this folder. For optional OCR, make Tesseract available on PATH.
+- **macOS** — Double-click **Open DocToData.command** in Finder. If you downloaded a ZIP, extract it first. To launch from Terminal, type `/bin/zsh ` with a trailing space, drag **Open DocToData.command** into Terminal, then press Return. With Homebrew available, the launcher installs Tesseract and the full `tesseract-lang` collection automatically.
+- **Windows** — Install Python 3.10 or newer, then double-click **Open DocToData.cmd**. For a desktop shortcut with the DocToData logo, create a shortcut to the launcher and choose **Properties → Change Icon**. Select `static/DocToData.ico` from this folder. If Tesseract is missing, the launcher installs it with Windows Package Manager (WinGet). It also downloads the full Tesseract language and script collection into the DocToData data directory. Windows may prompt for administrator approval.
 
 Keep the launchers with the project files. Both create a local Python environment as needed, install missing dependencies, and open the default browser once the local server is ready. First-time dependency installation requires internet access. Leave the launch window open while working and press **Ctrl+C** to stop the server. Opening a launcher again reuses a running DocToData server on the configured port.
 
@@ -26,7 +26,7 @@ On Windows, run `py -3 -m venv .venv`, then use `.venv\Scripts\python.exe -m pip
 ## AI Mode
 
 1. Upload PDF, DOCX, XLSX, XLS, CSV, TXT, Markdown, PNG, or JPEG files (25 MiB each).
-2. Open **Model providers**. Choose a provider and use **Fetch models** to find and select a tool-capable model. For Ollama, start the local server and install the model first. For cloud providers, add a key in settings or use the corresponding environment variable under [Provider list and custom connections](#provider-list-and-custom-connections).
+2. Open **Model providers** and select a tool-capable model. For Ollama, start the local server and choose an installed model or use **Download model** to install one. For cloud providers, use **Update models** and add a key in settings or use the corresponding environment variable under [Provider list and custom connections](#provider-list-and-custom-connections).
 3. Select documents and describe your desired fields. Use ⌘/Ctrl + Enter to run. If the run can send text or images to a non-loopback provider, confirm the listed destinations above the composer before it starts.
 4. Inspect activity and review references. Structured tables can be exported as CSV or JSON. Requests, results, activity, and failures persist in the selected session.
 
@@ -36,7 +36,7 @@ Use the mode switch in the left sidebar, choose or create a workspace, then add 
 
 The **Output** panel keeps completed exports from the workspace, newest first. Filenames identify the method and, for LLM exports, the model. Select the exports you want, then use **Download selected** to download each export as a separate file. **Add selected to AI workspace** indexes copies in the chosen workspace without switching views.
 
-- **Classic OCR** uses existing text on PDF pages and Tesseract for scanned or image-heavy pages. Install the language packs you need and enter their codes, such as `eng+rus`.
+- **Classic OCR** uses existing text on PDF pages and Tesseract for scanned or image-heavy pages. Enter the language codes you want to use, such as `eng+rus`.
 - **LLM transcription** sends page images in order to the selected image-capable model. Set up a provider in **Model providers** and specify the model in the workflow. The app asks before sending page images to a remote endpoint.
 - **Ollama models** are grouped into downloaded OCR models, downloadable OCR packages, and installed vision models. The download button shows transfer progress while the selected Ollama server pulls the chosen package. GLM-OCR and PaddleOCR-VL use their native text-recognition prompts on each page. Other image-capable models use the general transcription prompt.
 - **LightOnOCR-3** uses image-only transcription for Markdown and TXT. For Word it uses the model’s `grounding` prompt and exports editable content from the detected block types and reading order.
@@ -109,13 +109,13 @@ Session actions are available from the three-dot button beside each session in t
 
 Uploads process in the background, with progress displayed in the document panel. Native text is preserved. Original PDFs, DOCX files, and PNG/JPEG images are retained. Visual locations are indexed without retaining rendered images; pages (including vector charts) and embedded pictures are rendered on demand. Pages with no native text or substantial raster-image coverage, Word pictures, and standalone images receive local OCR. OCR renders are transient. Missing OCR dependencies/languages or unreadable pictures produce visible document warnings instead of silently discarding content. OCR does not run on every text-only page.
 
-Install Tesseract separately from Python dependencies. On macOS with Homebrew:
+The double-click launchers set up OCR before starting the server. If DocToData was already running when OCR was installed, stop the old server and reopen the launcher so the new server picks up the OCR setup. For manual startup on macOS, install OCR with Homebrew:
 
 ```sh
 brew install tesseract tesseract-lang
 ```
 
-On Debian/Ubuntu, install `tesseract-ocr` and the needed language packages, such as `tesseract-ocr-eng` and `tesseract-ocr-rus`. Tesseract must be on the server's PATH. Model providers → **OCR and visual understanding** shows installed languages. Set `eng+rus` for English and Russian, or other installed codes joined by `+`. This is explicit language selection, not automatic language detection. Settings apply to new uploads. Re-upload documents indexed before this feature to add OCR/visual sources.
+On Debian/Ubuntu, install `tesseract-ocr` and `tesseract-ocr-all` for the full distribution language collection. Tesseract must be on the server's PATH. Model providers → **OCR and visual understanding** shows installed languages. Set `eng+rus` for English and Russian, or other installed codes joined by `+`. This is explicit language selection, not automatic language detection. Settings apply to new uploads. Re-upload documents indexed before this feature to add OCR/visual sources.
 
 In the same settings, select a **Vision provider** and enter an image-capable **Vision model**. It uses that provider profile's saved URL and key independently of the main extraction model. The main model still needs tool calling. Ollama, OpenAI-compatible image chat, and Anthropic image messages are supported; not every model or compatible endpoint accepts images. Vision is disabled until configured. You can save a custom provider connection, then select your main extraction provider and choose the custom connection for vision.
 

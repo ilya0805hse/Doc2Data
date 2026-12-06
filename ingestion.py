@@ -2,12 +2,11 @@
 import csv
 import io
 import re
-import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 import pymupdf
+from local_ocr import diagnostic, find_tesseract, list_languages, tesseract_command
 from pdf_sources import PDF_LOCK
 
 MAX_VISUALS = 5000
@@ -15,31 +14,31 @@ MAX_PIXELS = 25_000_000
 
 
 def ocr_status():
-    executable = shutil.which('tesseract')
+    executable = find_tesseract()
     if not executable:
         return {'available': False, 'languages': [], 'message': 'Tesseract is not installed. Install Tesseract and language packs, then restart the server.'}
     try:
-        result = subprocess.run([executable, '--list-langs'], capture_output=True, text=True, timeout=10, check=True)
-        languages = [s.strip() for s in result.stdout.splitlines()[1:] if re.fullmatch(r'[\w/]+', s.strip())]
+        languages = list_languages(executable)
+        if not languages:
+            return {'available': False, 'languages': [], 'message': 'Missing OCR language packs.'}
         return {'available': True, 'languages': languages, 'message': 'Local Tesseract OCR is ready.'}
-    except (OSError, subprocess.SubprocessError):
-        return {'available': False, 'languages': [], 'message': 'Tesseract could not start. Check its installation and language packs.'}
+    except (OSError, subprocess.SubprocessError) as error:
+        return {'available': False, 'languages': [],
+                'message': 'Tesseract could not start. Check its installation and language packs.',
+                'detail': diagnostic(error)}
 
 
 def ocr_image(image, width, height, languages):
     """Return text and normalized word boxes measured by OCR, never a model."""
     if not re.fullmatch(r'[A-Za-z0-9_/]+(?:\+[A-Za-z0-9_/]+)*', languages):
         raise ValueError('OCR languages must be language codes separated by + (for example eng+rus).')
-    with tempfile.TemporaryDirectory(prefix='doctodata-ocr-') as folder:
-        path = Path(folder)/'image.png'
-        path.write_bytes(image)
-        try:
-            result = subprocess.run(['tesseract', str(path), 'stdout', '-l', languages, 'tsv'],
-                                    capture_output=True, timeout=90, check=True)
-        except subprocess.TimeoutExpired:
-            raise ValueError('OCR timed out on this image (90 seconds).') from None
-        except (OSError, subprocess.CalledProcessError):
-            raise ValueError('OCR failed. Check Tesseract and the selected language packs.') from None
+    try:
+        command, options = tesseract_command(find_tesseract() or 'tesseract', 'stdin', 'stdout', '-l', languages)
+        result = subprocess.run([*command, 'tsv'], input=image, capture_output=True, timeout=90, check=True, **options)
+    except subprocess.TimeoutExpired:
+        raise ValueError('OCR timed out on this image (90 seconds).') from None
+    except (OSError, subprocess.CalledProcessError):
+        raise ValueError('OCR failed. Check Tesseract and the selected language packs.') from None
     words = []
     lines = {}
     for row in csv.DictReader(io.StringIO(result.stdout.decode('utf-8', errors='replace')), delimiter='\t', quoting=csv.QUOTE_NONE):

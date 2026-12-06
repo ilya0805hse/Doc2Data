@@ -10,7 +10,7 @@ import urllib.error
 from urllib.parse import urlsplit, urlencode
 
 PRESETS = [
-    dict(id='ollama', name='Ollama (local)', protocol='ollama', base_url='http://localhost:11434', model='qwen3:8b'),
+    dict(id='ollama', name='Ollama (local)', protocol='ollama', base_url='http://localhost:11434', model=''),
     dict(id='deepseek', name='DeepSeek', protocol='openai', base_url='https://api.deepseek.com', model='deepseek-chat'),
     dict(id='qwen', name='Qwen', protocol='openai', base_url='https://dashscope-intl.aliyuncs.com/compatible-mode/v1', model='qwen-plus'),
     dict(id='openai', name='ChatGPT / OpenAI compatible API', protocol='openai', base_url='https://api.openai.com/v1', model='gpt-4.1-mini'),
@@ -119,7 +119,7 @@ def update(config, body):
         profile['base_url'] = str(body['ollama_url']).strip()
     if profile['protocol'] not in ('ollama', 'openai', 'anthropic'):
         raise ValueError('Unknown API format.')
-    if not profile['name'] or not profile['model']:
+    if not profile['name'] or (profile['protocol'] != 'ollama' and not profile['model']):
         raise ValueError('Provider name and model are required.')
     url = urlsplit(profile['base_url'])
     if url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password or url.query or url.fragment:

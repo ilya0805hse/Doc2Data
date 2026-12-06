@@ -64,11 +64,11 @@ def ollama_request(profile, path, body=None, timeout=10, *, method=None):
     return urllib.request.urlopen(request, timeout=timeout)
 
 
-def installed_models(profile):
+def installed_models(profile, *, timeout=10):
     try:
-        with ollama_request(profile, 'tags') as response:
+        with ollama_request(profile, 'tags', timeout=timeout) as response:
             entries = json.load(response)['models']
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         raise ValueError('Could not list installed models. Check that Ollama is running and reachable.') from error
     if not isinstance(entries, list):
         raise ValueError('Ollama returned an invalid installed model list.')
@@ -111,6 +111,12 @@ def model_key(profile, model):
         raise ValueError('Choose an Ollama model.')
     tag = model if ':' in model.rsplit('/', 1)[-1] else model + ':latest'
     return profile['base_url'].rstrip('/'), tag.casefold()
+
+
+def require_installed_model(profile):
+    key = model_key(profile, profile['model'])
+    if not any(model_key(profile, name) == key for name in installed_models(profile, timeout=2)):
+        raise ValueError('The selected Ollama model is not installed. Choose or download a model in Model providers.')
 
 
 def pull_status(profile, model):

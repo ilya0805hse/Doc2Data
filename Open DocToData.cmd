@@ -21,7 +21,7 @@ python -m venv ".venv-windows"
 if errorlevel 1 goto failure
 
 :launch
-".venv-windows\Scripts\python.exe" -X utf8 scripts\launch.py %*
+".venv-windows\Scripts\python.exe" -X utf8 -m scripts.launch %*
 if errorlevel 1 goto failure
 exit /b 0
 
