@@ -106,6 +106,19 @@ def settings():
         row = db.execute('SELECT value FROM settings WHERE id=1').fetchone()
     return providers.normalize(json.loads(row[0]) if row else {})
 
+
+def active_provider(config):
+    return next(profile for profile in config['providers'] if profile['id'] == config['provider'])
+
+
+def require_extraction_model(config):
+    profile = active_provider(config)
+    if not profile['model']:
+        raise ValueError('Choose an extraction model in Model providers.')
+    if profile['protocol'] == 'ollama':
+        extraction_models.require_installed_model(profile)
+
+
 def parse_document(name, raw, config=None):
     ext = Path(name).suffix.lower()
     if ext in ('.docx', '.xlsx'):
@@ -718,7 +731,13 @@ class Handler(BaseHTTPRequestHandler):
                     row=db.execute('SELECT * FROM uploads WHERE id=? AND workspace_id=?',(path.rsplit('/',1)[-1],wid)).fetchone()
                 return self.respond(dict(row) if row else {'error':'Upload not found'},200 if row else 404)
             if path=='/api/settings':
-                return self.respond(providers.public_settings(settings()))
+                config = settings()
+                result = providers.public_settings(config)
+                try:
+                    require_extraction_model(config)
+                except ValueError as error:
+                    result['model_error'] = str(error)
+                return self.respond(result)
             if path=='/api/runs':
                 with connection() as db:
                     sid=query.get('session_id',[None])[0]
@@ -970,6 +989,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond({'ok':True})
             if self.path=='/api/settings':
                 s=providers.update(settings(), body)
+                profile = active_provider(s)
+                if profile['protocol'] == 'ollama' and profile['model']:
+                    extraction_models.require_installed_model(profile)
                 with connection() as db: db.execute('INSERT OR REPLACE INTO settings VALUES (1,?)',(json.dumps(s),))
                 os.chmod(DB,0o600)
                 return self.respond({'ok':True})
@@ -981,13 +1003,14 @@ class Handler(BaseHTTPRequestHandler):
                     if not template: raise ValueError('Describe the data to extract.')
                     prompt = 'Fill the output table from the selected documents.'
                 sid=body.get('session_id')
+                config = settings()
+                require_extraction_model(config)
                 with connection() as db:
                     session=ws.session(db,sid)
                     ws.validate_documents(db,session['workspace_id'],body.get('document_ids',[]))
                     if any(j.get('session_id')==sid and j['status']=='running' for j in JOBS.values()): raise ValueError('This session already has a running extraction.')
                     mode = body.get('processing_mode', 'auto')
                     selections = validate_visual_request(mode, body.get('visual_selections', []), body['document_ids'])
-                    config = settings()
                     if mode == 'manual' and not config.get('vision_provider'):
                         raise ValueError('Configure a vision provider in Model providers before manual inspection.')
                     targets = providers.remote_extraction_targets(config, mode)

@@ -59,6 +59,8 @@ const russianMessages = new Map(Object.entries({
   "Model removed.": "Модель удалена.",
   "Choose a saved Ollama provider to manage models.": "Выберите сохранённого провайдера Ollama, чтобы управлять моделями.",
   "Choose an Ollama model.": "Выберите модель Ollama.",
+  "Choose an extraction model in Model providers.": "Выберите модель для извлечения данных в настройках провайдеров.",
+  "The selected Ollama model is not installed. Choose or download a model in Model providers.": "Выбранная модель Ollama не установлена. Выберите или загрузите модель в настройках провайдеров.",
   "Wait for the current model operation to finish.": "Дождитесь завершения текущей операции с моделью.",
   "This model is no longer installed.": "Эта модель уже удалена.",
   "Could not reach Ollama to remove this model.": "Не удалось подключиться к Ollama для удаления модели.",

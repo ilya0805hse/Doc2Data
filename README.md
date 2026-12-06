@@ -26,7 +26,7 @@ On Windows, run `py -3 -m venv .venv`, then use `.venv\Scripts\python.exe -m pip
 ## AI Mode
 
 1. Upload PDF, DOCX, XLSX, XLS, CSV, TXT, Markdown, PNG, or JPEG files (25 MiB each).
-2. Open **Model providers**. Choose a provider and use **Fetch models** to find and select a tool-capable model. For Ollama, start the local server and install the model first. For cloud providers, add a key in settings or use the corresponding environment variable under [Provider list and custom connections](#provider-list-and-custom-connections).
+2. Open **Model providers** and select a tool-capable model. For Ollama, start the local server and choose an installed model or use **Download model** to install one. For cloud providers, use **Update models** and add a key in settings or use the corresponding environment variable under [Provider list and custom connections](#provider-list-and-custom-connections).
 3. Select documents and describe your desired fields. Use ⌘/Ctrl + Enter to run. If the run can send text or images to a non-loopback provider, confirm the listed destinations above the composer before it starts.
 4. Inspect activity and review references. Structured tables can be exported as CSV or JSON. Requests, results, activity, and failures persist in the selected session.
 
