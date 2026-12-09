@@ -1,5 +1,6 @@
 """Local-first document extraction workspace. Run: python server.py."""
 from contextlib import contextmanager
+from collections import Counter
 import base64
 import extraction_models
 import io
@@ -166,15 +167,41 @@ def documents(full=False, workspace_id=None):
         result.append(d)
     return result
 
+HAN_CHARACTER = r'[\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ee5f\U0002f800-\U0002fa1f\U00030000-\U000323af]'
+LEXICAL_TOKENS = re.compile(rf'({HAN_CHARACTER}+)|((?:(?!{HAN_CHARACTER})\w)+)')
+
+
+def lexical_tokens(text):
+    for han, word in LEXICAL_TOKENS.findall(text.lower()):
+        if word:
+            yield word
+        else:
+            # Han script usually lacks word separators. Keep overlapping pairs
+            # for phrase matches and single characters for one-character queries.
+            yield from han
+            yield from (first + second for first, second in zip(han, han[1:]))
+
+
 def retrieve(query, docs, limit=8):
-    terms = set(re.findall(r'\w+', query.lower()))
+    terms = set(lexical_tokens(query))
     all_chunks = [{**c, 'document_id':d['id'], 'document':d['name'], 'reference':d['id']+':'+c['id']} for d in docs for c in d['chunks']]
     # Local lexical RAG: IDF-weighted term frequency; no external embeddings needed.
-    frequencies = {t:sum(t in set(re.findall(r'\w+', c['text'].lower())) for c in all_chunks) for t in terms}
-    def score(c):
-        words = re.findall(r'\w+', c['text'].lower())
-        return sum((1+math.log(1+words.count(t))) * math.log(1+(len(all_chunks)+1)/(frequencies[t]+1)) for t in terms if t in words)
-    return sorted(all_chunks, key=score, reverse=True)[:limit]
+    matches = [
+        Counter(token for token in lexical_tokens(chunk['text']) if token in terms)
+        for chunk in all_chunks
+    ]
+    frequencies = Counter(term for counts in matches for term in counts)
+    weights = {
+        term: math.log(1 + (len(all_chunks) + 1) / (frequency + 1))
+        for term, frequency in frequencies.items()
+    }
+
+    def score(index):
+        counts = matches[index]
+        return sum((1 + math.log(1 + counts[term])) * weights[term] for term in terms if term in counts)
+
+    ranked = sorted(range(len(all_chunks)), key=score, reverse=True)
+    return [all_chunks[index] for index in ranked[:limit]]
 
 TOOLS = [ {'type':'function', 'function': {'name':name,'description':desc,'parameters':schema}} for name,desc,schema in [
     ('search_documents','Search uploaded documents for relevant passages and exact source references.',{'type':'object','properties':{'query':{'type':'string'}},'required':['query']}),

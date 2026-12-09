@@ -115,7 +115,7 @@ The double-click launchers set up OCR before starting the server. If DocToData w
 brew install tesseract tesseract-lang
 ```
 
-On Debian/Ubuntu, install `tesseract-ocr` and `tesseract-ocr-all` for the full distribution language collection. Tesseract must be on the server's PATH. Model providers → **OCR and visual understanding** shows installed languages. Set `eng+rus` for English and Russian, or other installed codes joined by `+`. This is explicit language selection, not automatic language detection. Settings apply to new uploads. Re-upload documents indexed before this feature to add OCR/visual sources.
+On Debian/Ubuntu, install `tesseract-ocr` and `tesseract-ocr-all` for the full distribution language collection. Tesseract must be on the server's PATH. Model providers → **OCR and visual understanding** shows installed languages. Select the languages installed for your documents. Use `chi_sim` for Simplified Chinese or `chi_tra` for Traditional Chinese. Combine codes with `+`, for example `eng+chi_sim` for English and Simplified Chinese. This is explicit language selection, not automatic language detection. Settings apply to new uploads. Re-upload documents indexed before this feature to add OCR/visual sources.
 
 In the same settings, select a **Vision provider** and enter an image-capable **Vision model**. It uses that provider profile's saved URL and key independently of the main extraction model. The main model still needs tool calling. Ollama, OpenAI-compatible image chat, and Anthropic image messages are supported; not every model or compatible endpoint accepts images. Vision is disabled until configured. You can save a custom provider connection, then select your main extraction provider and choose the custom connection for vision.
 
@@ -141,4 +141,4 @@ Enter fixed labels or values in your template and leave cells blank for extracti
 
 ## Interface language
 
-DocToData opens in Russian by default. Use the language selector in the header to switch to English. The browser remembers your choice.
+DocToData opens in Russian by default. Use the language selector in the header to switch to English or Simplified Chinese (简体中文). The browser remembers your choice. Local keyword search supports both Simplified and Traditional Chinese document text.

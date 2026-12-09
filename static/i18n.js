@@ -556,17 +556,583 @@ const russianMessages = new Map(Object.entries({
   "Visual source available for inspection. ": "Изображение доступно для анализа. "
 }));
 
+const chineseMessages = new Map(Object.entries({
+  "DocToData — Workspace": "DocToData — 工作区",
+  "Document workspace": "文档工作区",
+  "Local workspace": "本地工作区",
+  "Help": "帮助",
+  "Dark theme": "深色主题",
+  "Collapse explorer panel": "折叠资源管理面板",
+  "Toggle evidence panel": "切换证据面板",
+  "EXPLORER": "资源管理器",
+  "Workspace": "工作区",
+  "Workspace mode": "工作区模式",
+  "AI Mode": "AI 模式",
+  "Text Extraction": "文本提取",
+  "Workflows": "工作流",
+  "New workflow": "新建工作流",
+  "Source document": "源文档",
+  "Add or drop one document": "添加或拖入一份文档",
+  "PDF · DOCX · Excel · Images · Text": "PDF · DOCX · Excel · 图片 · 文本",
+  "Outputs": "输出文件",
+  "Delete the selected output file?": "删除所选输出文件？",
+  "Delete {0} selected output files?": "删除所选的 {0} 个输出文件？",
+  "Manage workflow": "管理工作流",
+  "Workflow name": "工作流名称",
+  "Delete workflow": "删除工作流",
+  "Delete this workflow and its output file?": "删除此工作流及其输出文件？",
+  "Remove source": "移除源文档",
+  "Existing workflow downloads will stay available.": "现有工作流的输出仍可下载。",
+  "Uploading source…": "正在上传源文档…",
+  "{0} KB": "{0} KB",
+  "Loading workflows…": "正在加载工作流…",
+  "Create a workflow to convert your source document.": "创建工作流以转换源文档。",
+  "Add one document to start a text extraction workflow.": "添加一份文档以开始文本提取。",
+  "Add document": "添加文档",
+  "This workflow’s source was removed.": "此工作流的源文档已被移除。",
+  "DocToData requests grounding from LightOnOCR for block positions.": "DocToData 请求 LightOnOCR 提供文本块的位置。",
+  "LightOnOCR uses image-only transcription.": "LightOnOCR 仅根据图像转录文本。",
+  "OCR-compatible · Downloaded": "支持 OCR · 已下载",
+  "OCR-compatible · Downloadable": "支持 OCR · 可下载",
+  "Vision models": "视觉模型",
+  "Download model": "下载模型",
+  "Downloading model…": "正在下载模型…",
+  "Model downloaded.": "模型已下载。",
+  "Cancel download": "取消下载",
+  "Cancelling download…": "正在取消下载…",
+  "Model download cancelled.": "模型下载已取消。",
+  "Manage Ollama models": "管理 Ollama 模型",
+  "Ollama model name": "Ollama 模型名称",
+  "Could not download the model. Check the Ollama connection and try again.": "无法下载模型。请检查 Ollama 连接后重试。",
+  "Installed models": "已安装的模型",
+  "Remove model": "移除模型",
+  "Refresh": "刷新",
+  "Model files are stored on the Ollama server.": "模型文件存储在 Ollama 服务器上。",
+  "OLLAMA_MODELS in the DocToData environment. Ollama can use a separate setting.": "DocToData 环境中的 OLLAMA_MODELS。Ollama 可以使用独立设置。",
+  "Default Ollama model folder. A custom OLLAMA_MODELS setting can override it.": "Ollama 默认模型文件夹。自定义 OLLAMA_MODELS 可覆盖此设置。",
+  "Save this connection to manage its models.": "保存此连接后即可管理模型。",
+  "No models installed.": "尚未安装模型。",
+  "Remove {0} from {1}? You will need to download it again to use it.": "从 {1} 移除 {0}？再次使用时需要重新下载。",
+  "Removing model…": "正在移除模型…",
+  "Model removed.": "模型已移除。",
+  "Choose a saved Ollama provider to manage models.": "请选择已保存的 Ollama 提供商以管理模型。",
+  "Choose an Ollama model.": "请选择 Ollama 模型。",
+  "Choose an extraction model in Model providers.": "请在「模型提供商」中选择提取模型。",
+  "The selected Ollama model is not installed. Choose or download a model in Model providers.": "所选 Ollama 模型尚未安装。请在「模型提供商」中选择或下载模型。",
+  "Wait for the current model operation to finish.": "请等待当前模型操作完成。",
+  "This model is no longer installed.": "此模型已不再安装。",
+  "Could not reach Ollama to remove this model.": "无法连接到 Ollama 以移除此模型。",
+  "The saved Ollama URL changed. Reopen Model providers and try again.": "已保存的 Ollama 地址已更改。请重新打开「模型提供商」后重试。",
+  "No compatible models installed.": "未安装兼容的模型。",
+  "Could not list installed models. Check that Ollama is running and reachable.": "无法列出已安装的模型。请检查 Ollama 是否正在运行且可连接。",
+  "Could not download the OCR model. Check the Ollama connection and try again.": "无法下载 OCR 模型。请检查 Ollama 连接后重试。",
+  "Searchable PDF uses local OCR to align each word with the scan.": "可搜索 PDF 使用本地 OCR 将识别的词与扫描图像对齐。",
+  "Add": "添加",
+  "Add to AI workspace": "添加到 AI 工作区",
+  "Adding file…": "正在添加文件…",
+  "Added to {0}.": "已添加到 {0}。",
+  "Preparing model download…": "正在准备下载模型…",
+  "{0} of {1} MB": "{0} / {1} MB",
+  "Stopping…": "正在停止…",
+  "Extraction stopped.": "提取已停止。",
+  "Delete this workflow and all of its output files?": "删除此工作流及其所有输出文件？",
+  "Source documents": "源文档",
+  "Uploading documents…": "正在上传文档…",
+  "Create a workflow for the selected documents.": "为所选文档创建工作流。",
+  "Select documents for a new workflow.": "为新工作流选择文档。",
+  "Add documents to start a text extraction workflow.": "添加文档以开始文本提取。",
+  "Select source documents, create a workflow, and choose a processing method and output format.": "选择源文档，创建工作流，然后选择处理方式和输出格式。",
+  "1 file": "1 个文件",
+  "{0} files": "{0} 个文件",
+  "Select source files to run this workflow.": "请选择要在此工作流中处理的源文件。",
+  "{0} of {1} files processed": "已处理 {0} / {1} 个文件",
+  "Select all exports": "选择所有导出文件",
+  "{0} selected": "已选择 {0} 个",
+  "Download selected": "下载所选文件",
+  "Add selected to AI workspace": "将所选文件添加到 AI 工作区",
+  "Adding files…": "正在添加文件…",
+  "{0} (text only)": "{0}（仅文本）",
+  "{0} does not accept images on DeepSeek. Choose deepseek-flash for image transcription.": "DeepSeek 上的 {0} 不支持图像输入。请使用 deepseek-flash 转录图像。",
+  "The model reached its output limit before completing the page. Try another image-capable model.": "模型在完成此页之前达到了输出上限。请尝试其他支持图像的模型。",
+  "The model reached its output limit before completing the page. Try increasing the context window in Ollama or switching to another image-capable model.": "模型在完成此页之前达到了输出上限。请尝试增大 Ollama 的上下文窗口，或改用其他支持图像的模型。",
+  "The model refused to transcribe the page.": "模型拒绝转录此页。",
+  "The model returned reasoning without a transcript. Try another image-capable model.": "模型仅返回了推理过程。请尝试其他支持图像的模型。",
+  "The model returned image markup without text. Try another image-capable model or Classic OCR.": "模型仅返回了图像标记。请尝试其他支持图像的模型或传统 OCR。",
+  "The model returned an empty transcript. Check image support or try Classic OCR.": "模型返回了空白转录。请检查模型是否支持图像，或尝试传统 OCR。",
+  "Output format": "输出格式",
+  "Processing method": "处理方式",
+  "LLM transcription": "大语言模型转录",
+  "Classic OCR": "传统 OCR",
+  "Model provider": "模型提供商",
+  "Image-capable model": "支持图像的模型",
+  "Processing…": "正在处理…",
+  "Start conversion": "开始转换",
+  "{0} of {1} pages processed": "已处理 {0} / {1} 页",
+  "Preparing document…": "正在准备文档…",
+  "Download": "下载",
+  "Save": "保存",
+  "Choose a provider and enter an image-capable model.": "请选择提供商并输入支持图像的模型。",
+  "Model list loaded. Choose an image-capable model.": "已加载模型列表。请选择支持图像的模型。",
+  "The provider returned no models.": "提供商未返回模型。",
+  "Download previous output": "下载上一次的输出",
+  "Your converted file will appear here.": "转换后的文件将显示在这里。",
+  "Choose one source document.": "请选择一份源文档。",
+  "Send document pages to a remote provider?": "将文档页面发送给远程提供商？",
+  "This workflow sends page images to the selected provider.": "此工作流会将页面图像发送给所选提供商。",
+  "Send pages and start": "发送页面并开始",
+  "Add one source to a workspace, create a workflow, and choose a format and processing method.": "向工作区添加一份源文档，创建工作流，然后选择输出格式和处理方式。",
+  "Classic OCR uses native PDF text where available and runs Tesseract locally on scanned pages. LLM transcription sends page images to the chosen image-capable model.": "传统 OCR 优先使用 PDF 自带的文本，并对扫描页面在本地运行 Tesseract。大语言模型转录会将页面图像发送给所选的图像模型。",
+  "PDF output keeps the page appearance and adds searchable text. Word, Markdown and text exports contain the transcription.": "PDF 输出保留页面外观并添加可搜索文本。Word、Markdown 和纯文本导出包含转录内容。",
+  "The workflow failed.": "工作流执行失败。",
+  "The server restarted before this workflow finished.": "服务器在此工作流完成前重启。",
+  "The source was removed. Create a workflow for the current source.": "源文档已移除。请为当前源文档创建工作流。",
+  "Install LibreOffice to open Office and text files, or export the source to PDF first.": "请安装 LibreOffice 以打开 Office 和文本文件，或先将源文档导出为 PDF。",
+  "No readable text was found. Check the source, OCR languages, or selected model.": "未找到可读文本。请检查源文档、OCR 语言或所选模型。",
+  "Choose workspace": "选择工作区",
+  "Create workspace": "创建工作区",
+  "Create a workspace": "创建工作区",
+  "Sessions": "会话",
+  "New session": "新建会话",
+  "Documents": "文档",
+  "Add documents": "添加文档",
+  "Shared across sessions in this workspace": "在此工作区的会话之间共享",
+  "Add or drop documents": "添加或拖入文档",
+  "PDF · DOCX · Excel · Images": "PDF · DOCX · Excel · 图片",
+  "Model providers": "模型提供商",
+  "Agent tools": "代理工具",
+  "Resize explorer panel": "调整资源管理面板大小",
+  "Personal workspace": "个人工作区",
+  "Extraction instructions": "提取指令",
+  "Ask your documents. Describe the data you want to extract…": "向文档提问，描述要提取的数据…",
+  "Attach documents": "附加文档",
+  "Choose a model": "选择模型",
+  "Output mode": "输出模式",
+  "Passages consulted": "已查阅的段落",
+  "Resize column {0}": "调整第 {0} 列的宽度",
+  "Drag to resize or use the arrow keys.": "拖动或使用方向键调整大小。",
+  "Answer complete": "回答已完成",
+  "Vibing": "自由",
+  "Mixed": "混合",
+  "Strict": "严格",
+  "Edit table": "编辑表格",
+  "Document processing mode": "文档处理模式",
+  "Auto": "自动",
+  "Text only": "仅文本",
+  "Manual visuals": "手动选择图像",
+  "Select visuals": "选择图像",
+  "Run extraction": "开始提取",
+  "0 documents selected": "已选择 0 份文档",
+  "Local RAG": "本地 RAG",
+  "⌘ / Ctrl + Enter to send": "按 ⌘ / Ctrl + Enter 发送",
+  "Evidence viewer": "证据查看器",
+  "Collapse evidence panel": "折叠证据面板",
+  "Clear evidence": "清除证据",
+  "Every answer has a source.": "每个答案都有来源。",
+  "Click a cell in the output table to inspect the supporting document here.": "点击输出表格中的单元格，在此查看支持该值的文档。",
+  "Select an extracted value": "选择提取值",
+  "Review its highlighted source": "查看高亮显示的来源",
+  "Keep your conversation in view": "同时查看对话",
+  "Original documents. Traceable answers.": "保留原始文档，答案可追溯。",
+  "Resize evidence panel": "调整证据面板大小",
+  "Workspaces": "工作区",
+  "Item actions": "项目操作",
+  "Session actions": "会话操作",
+  "Close dialog": "关闭对话框",
+  "Language": "语言",
+  "Export": "导出",
+  "Expand explorer panel": "展开资源管理面板",
+  "Expand evidence panel": "展开证据面板",
+  "Drag to resize; use arrow keys when focused. Double-click to reset.": "拖动可调整大小，聚焦时可使用方向键。双击可重置。",
+  "{0} pixels": "{0} 像素",
+  "Pinned": "已置顶",
+  "Options for {0}": "{0} 的选项",
+  "Session options": "会话选项",
+  "Start a session to work with your documents.": "新建会话以处理文档。",
+  "⚠ Processing warnings": "⚠ 处理警告",
+  "Select {0}": "选择 {0}",
+  "{0} · {1} KB{2}": "{0} · {1} KB{2}",
+  "Options for document {0}": "文档 {0} 的选项",
+  "Add documents to this workspace to give the agent context.": "向此工作区添加文档，为代理提供上下文。",
+  "Added": "已添加",
+  "Provided": "已提供",
+  "Not found in selected sources": "在所选来源中未找到",
+  "{0} · no source": "{0} · 无来源",
+  "View evidence ↗": "查看证据 ↗",
+  "Earlier extraction · citations are row-level. Run again to generate precise citations for each cell.": "早期提取结果按行引用来源。重新提取可为每个单元格生成精确引用。",
+  "{0} rows · {1} columns": "{0} 行 · {1} 列",
+  "Click a value to inspect its source ↗": "点击任意值以查看其来源 ↗",
+  "Extraction agent": "提取代理",
+  "Your documents. A conversation.": "与文档对话",
+  "Ask a question, extract a table, or compare your sources.": "提问、提取表格或比较来源。",
+  "The agent does the work. You can inspect every answer.": "代理会处理请求，你可以核查每个答案。",
+  "Extract the key financial metrics from the selected documents. Cite each value separately.": "从所选文档中提取关键财务指标，并为每个值分别标注来源。",
+  "Extract financial data": "提取财务数据",
+  "Compare the selected documents and show differences in a table, with a source for each cell.": "比较所选文档，将差异列成表格，并为每个单元格标注来源。",
+  "Compare documents": "比较文档",
+  "Extract key parties, dates, and obligations from these contracts, with citations for each cell.": "从这些合同中提取主要当事方、日期和义务，并为每个单元格标注来源。",
+  "Find contract terms": "查找合同条款",
+  "Keep documents and sessions together in a separate workspace.": "将文档和会话保存在独立的工作区中。",
+  "Workspace name": "工作区名称",
+  "e.g. Financial reports": "例如：财务报告",
+  "Restore": "恢复",
+  "No deleted workspaces.": "没有已删除的工作区。",
+  "Restore a workspace with its documents and sessions.": "恢复工作区及其中的文档和会话。",
+  "Options for workspace {0}": "工作区 {0} 的选项",
+  "No workspaces yet.": "暂无工作区。",
+  "Recently deleted workspaces": "最近删除的工作区",
+  "Name": "名称",
+  "Cancel": "取消",
+  "Save name": "保存名称",
+  "Rename": "重命名",
+  "Delete": "删除",
+  "Session name": "会话名称",
+  "Enter fixed values such as years or labels, and leave cells blank for the model to fill. With headers only, the model creates rows for matching records.": "输入年份、标签等固定值，将需要模型填写的单元格留空。如果只提供列标题，模型会为匹配的记录创建行。",
+  "Add row": "添加行",
+  "Add column": "添加列",
+  "Import CSV or XLSX": "导入 CSV 或 XLSX",
+  "Use table": "使用此表格",
+  "Column {0} name": "第 {0} 列的名称",
+  "Column name": "列名",
+  "Remove column {0}": "移除第 {0} 列",
+  "Row {0}, column {1}": "第 {0} 行，第 {1} 列",
+  "Fill from sources": "根据来源填写",
+  "Remove row {0}": "移除第 {0} 行",
+  "Row": "行",
+  "Header row": "标题行",
+  "Keep populated cells as fixed values": "将已填写的单元格保留为固定值",
+  "Replace table with import": "用导入内容替换表格",
+  "Confirm sending information to cloud or remote providers": "确认将信息发送给云端或远程提供商",
+  "Selected document text or images may leave this device. {0}": "所选文档的文本或图像可能会发送到此设备之外。{0}",
+  "Confirm and run": "确认并运行",
+  "Source {0}": "来源 {0}",
+  "Legacy row citation. This source may support another cell in the same row.": "早期结果按行引用。此来源可能支持同一行中的其他单元格。",
+  "Opening source document…": "正在打开源文档…",
+  "View original image": "查看原始图像",
+  "Indexed document view · original paragraph or spreadsheet row": "已索引文档视图 · 原始段落或电子表格行",
+  "Download {0} rows. Each CSV field includes its source in an adjacent column.": "下载 {0} 行。CSV 中每个字段的来源位于相邻列。",
+  "Create or choose a workspace on the left. Documents belong to that workspace and are shared with its sessions.": "在左侧创建或选择工作区。文档归该工作区所有，并在其会话间共享。",
+  "Start a session, select documents, choose a tool-capable model, and ask for the data you need. Follow-up requests keep recent session context.": "开始会话、选择文档和支持工具调用的模型，然后描述所需数据。后续请求会保留近期会话上下文。",
+  "Click any populated output cell to open its evidence on the right. PDF sources show original pages and highlight matches; DOCX and Excel show the indexed paragraph or row. Older extractions retain clearly labeled row-level citations.": "点击输出中有内容的单元格，可在右侧查看证据。PDF 会显示原始页面并高亮匹配项，DOCX 和 Excel 会显示已索引的段落或行。早期提取结果会标明按行引用的来源。",
+  "Documents and settings are stored locally. When you start a cloud-provider run, selected source passages are sent to that provider. Scans and embedded pictures are indexed locally with OCR when Tesseract is installed. Configure an image-capable vision model to inspect charts and diagrams during extraction. Selected images and nearby text are sent to that vision provider.": "文档和设置保存在本地。使用云端提供商运行时，所选源文档片段会发送给该提供商。如果已安装 Tesseract，扫描件和嵌入图片会在本地通过 OCR 建立索引。配置支持图像的视觉模型后，可以在提取时分析图表。所选图像和附近的文本会发送给视觉提供商。",
+  "Search selected workspace documents with local keyword retrieval.": "使用本地关键词检索在工作区的所选文档中搜索。",
+  "Read source passages with page, paragraph, and spreadsheet row locations.": "读取源文档片段及其页码、段落和电子表格行号。",
+  "Find document images and ask the configured vision model targeted questions. Results include original-image evidence and distinguish estimates.": "查找文档中的图像并向配置的视觉模型提问。结果包含原始图像证据，并标明估算值。",
+  "Submit a table with a validated source list for every populated cell.": "提交表格，并为每个有内容的单元格提供经过验证的来源列表。",
+  "Green checks show completed steps. Blue circles show work in progress. Red crosses show failures or tool corrections.": "绿色对勾表示已完成，蓝色圆圈表示正在处理，红色叉号表示失败或工具需要修正。",
+  "Choose a model…": "选择模型…",
+  "+ Add new model": "+ 添加新模型",
+  "Fetch models": "获取模型",
+  "Update models": "更新模型列表",
+  "Use the base URL for your Qwen workspace and region.": "使用你的 Qwen 工作区及所在区域的基础 URL。",
+  "Remove stored API key": "移除已保存的 API 密钥",
+  "Choose a provider or add your own connection.": "选择提供商或添加自定义连接。",
+  "Providers": "提供商",
+  "+ Add custom provider": "+ 添加自定义提供商",
+  "Provider name": "提供商名称",
+  "API format": "API 格式",
+  "API base URL": "API 基础 URL",
+  "API key {0}": "API 密钥 {0}",
+  "OCR and visual understanding": "OCR 和图像理解",
+  "Read scanned text locally with OCR": "使用本地 OCR 识别扫描文本",
+  "OCR languages": "OCR 语言",
+  "Checking local OCR…": "正在检查本地 OCR…",
+  "OCR languages: {0}": "OCR 语言：{0}",
+  "Search OCR languages": "搜索 OCR 语言",
+  "No matching OCR languages.": "未找到匹配的 OCR 语言。",
+  "Choose at least one OCR language.": "请至少选择一种 OCR 语言。",
+  "Choose fewer OCR languages.": "请减少选中的 OCR 语言。",
+  "{0} · not installed": "{0} · 未安装",
+  "Vision provider": "视觉模型提供商",
+  "Disabled": "已禁用",
+  "The vision model is independent of your extraction model and uses the selected provider’s connection and key. Images and nearby text are sent only during extraction. OCR language changes apply to new uploads; re-upload older files to index their visuals.": "视觉模型与提取模型独立，使用其提供商的连接和密钥。图像及其附近的文本仅在提取时发送。OCR 语言更改仅适用于新上传的文件。请重新上传旧文件以重新索引其中的图像。",
+  "Sessions, documents, and provider settings are saved on this PC. API keys are stored in the local database and are never returned to the browser. Selected source passages are sent to your chosen provider during extraction.": "会话、文档和提供商设置保存在此设备上。API 密钥存储在本地数据库中，不会返回给浏览器。提取时，所选源文档片段会发送给你选择的提供商。",
+  "Save and use provider": "保存并使用提供商",
+  "Loading original PDF page…": "正在加载原始 PDF 页面…",
+  "Attach the original PDF once": "附加一次原始 PDF",
+  "This document was uploaded before original files were saved. Attach the same PDF to view its actual pages with source highlights. Your existing extraction and references will be kept.": "此文档上传时，应用还未保存原始文件。请附加同一个 PDF，以查看原始页面及高亮来源。现有提取结果和引用将保留。",
+  "Attach original PDF": "附加原始 PDF",
+  "Go to cited page": "前往引用页",
+  "Previous page": "上一页",
+  "Page {0} of {1}": "第 {0} 页，共 {1} 页",
+  "Next page": "下一页",
+  "Zoom out": "缩小",
+  "Zoom in": "放大",
+  "Open PDF ↗": "打开 PDF ↗",
+  "Original PDF page {0}": "原始 PDF 第 {0} 页",
+  "Source text": "源文本",
+  "Unable to open PDF": "无法打开 PDF",
+  "Opening visual evidence…": "正在打开图像证据…",
+  "Review selection": "检查选区",
+  "Remove {0}": "移除 {0}",
+  "Scroll to browse. Select whole pages or use Select region to draw around a chart. Include titles, legends, and units.": "滚动浏览。可以选择整页，或使用「选择区域」框选图表。请包含标题、图例和单位。",
+  "Selection tool": "选择工具",
+  "Scroll": "滚动",
+  "Select region": "选择区域",
+  "Page": "页码",
+  "Jump to page": "跳转到页面",
+  "Scrollable document preview": "可滚动的文档预览",
+  "Selected visuals": "已选择的图像",
+  "Done": "完成",
+  "Remove selection {0}": "移除选区 {0}",
+  "Preview loads as you scroll": "滚动时加载预览",
+  "Request failed": "请求失败",
+  "Failed to fetch": "获取失败",
+  "NetworkError when attempting to fetch resource.": "获取资源时发生网络错误。",
+  "Load failed": "加载失败",
+  "{0} pages": "{0} 页",
+  "{0} passages": "{0} 个片段",
+  "Stop extraction": "停止提取",
+  "{0} of {1} documents selected": "已选择 {0} / {1} 份文档",
+  "Elapsed time": "已用时间",
+  "Run duration": "运行时长",
+  "Agent is working": "代理正在处理",
+  "Run failed": "运行失败",
+  "{0} steps completed": "已完成 {0} 个步骤",
+  "Run ended": "运行已结束",
+  "View cell evidence": "查看单元格证据",
+  "View legacy row evidence": "查看早期结果的行级证据",
+  "Table": "表格",
+  "Sources": "来源",
+  "This extraction could not finish.": "本次提取未能完成。",
+  "Connection interrupted. Retrying session status…": "连接中断。正在重新获取会话状态…",
+  "Rename workspace": "重命名工作区",
+  "Rename document": "重命名文档",
+  "Unpin": "取消置顶",
+  "Pin": "置顶",
+  "Workspace actions": "工作区操作",
+  "Document actions": "文档操作",
+  "Rename session": "重命名会话",
+  "{0}: maximum size is 25 MB.": "{0}：文件大小上限为 25 MB。",
+  "Uploading {0}…": "正在上传 {0}…",
+  "{0} added with processing warnings. Open its preview to review them.": "已添加 {0}，但处理时出现警告。打开预览可查看详情。",
+  "{0} added to the workspace.": "已将 {0} 添加到工作区。",
+  "Document removed from this workspace. Saved evidence is retained.": "文档已从此工作区移除。已保存的证据仍保留。",
+  "Edit output table": "编辑输出表格",
+  "The result uses these exact columns and any rows you add.": "结果将使用这里指定的列和你添加的行。",
+  "The result starts with this table and may append relevant rows or columns.": "结果将以此表格为基础，并可添加相关的行或列。",
+  "Choose a file up to 2 MB.": "请选择不超过 2 MB 的文件。",
+  "Reading table…": "正在读取表格…",
+  " · First worksheet": " · 第一个工作表",
+  "Could not read the table.": "无法读取表格。",
+  "Enter a name for every column.": "请为每列输入名称。",
+  "Use a different name for every column.": "请为每列使用不同的名称。",
+  "Fill the output table from the selected documents.": "根据所选文档填写输出表格。",
+  "Text": "文本",
+  "Vision": "视觉",
+  "Confirm that the selected documents, your request, and your output table contain no sensitive or confidential information.": "请确认所选文档、请求和输出表格中均无敏感或机密信息。",
+  "Confirm that the selected documents and your request contain no sensitive or confidential information.": "请确认所选文档和请求中均无敏感或机密信息。",
+  "Describe what you want to extract.": "请描述要提取的内容。",
+  "Add and select documents in the left panel first.": "请先在左侧面板添加并选择文档。",
+  "Starting extraction": "正在开始提取",
+  "Retrieving selected source passages…": "正在检索所选文档中的相关片段…",
+  "Stopping after the current provider request returns…": "当前提供商请求返回后将停止…",
+  "No source available for this cell.": "此单元格没有可用来源。",
+  "Source passage": "源文档片段",
+  " · row {0}": " · 第 {0} 行",
+  "Document image preview": "文档图像预览",
+  "Document preview": "文档预览",
+  "Export extraction": "导出提取结果",
+  " · sources": " · 来源",
+  " (legacy row citation)": "（早期行级引用）",
+  "Your document workspace": "你的文档工作区",
+  "Could not load workspace: {0}": "无法加载工作区：{0}",
+  "New custom provider": "新建自定义提供商",
+  "Active · ": "使用中 · ",
+  "Local model": "本地模型",
+  "Cloud / custom API": "云端 / 自定义 API",
+  "OpenAI compatible": "兼容 OpenAI",
+  "· saved": "· 已保存",
+  "Leave blank to keep saved key": "留空以保留已保存的密钥",
+  "Optional for servers without authentication": "无需身份验证的服务器可留空",
+  "Available models": "可用模型",
+  "Vision model": "视觉模型",
+  "Provider saved on this PC.": "提供商已保存在此设备上。",
+  "Enter a model name of up to 200 characters.": "请输入不超过 200 个字符的模型名称。",
+  "Enter an image-capable model name": "输入支持图像的模型名称",
+  "Enter a tool-capable model name": "输入支持工具调用的模型名称",
+  "Loading models…": "正在加载模型…",
+  "Connection changed. Update models again.": "连接已更改。请重新更新模型列表。",
+  "{0} models found.": "找到 {0} 个模型。",
+  "No models returned. You can add a model manually.": "未返回模型。你可以手动添加。",
+  "Maximum PDF size is 25 MB.": "PDF 大小上限为 25 MB。",
+  "Checking original…": "正在检查原始文件…",
+  "Boxes mark exact extracted values found inside the cited passage.": "方框标明引用片段中与提取值完全匹配的文本。",
+  "Boxes mark the supporting source passage; an exact extracted value could not be located.": "未找到完全匹配的提取值。方框标明支持该值的源文档片段。",
+  "Browsing the original document. Return to the cited page to see source highlights.": "正在浏览原始文档。返回引用页可查看高亮来源。",
+  "No reliable text coordinates found. The original page is shown without a highlight.": "未找到可靠的文本坐标。原始页面将直接显示。",
+  "Matched extracted value": "匹配的提取值",
+  "Supporting source passage": "支持该值的源文档片段",
+  "OCR transcription · boxes mark recognized words": "OCR 转录 · 方框标明识别到的文本",
+  "Visual interpretation · review the image; estimated values are approximate": "图像解读 · 请查看原图，估算值为近似值",
+  "Original visual source · use extraction to inspect this image": "原始图像来源 · 运行提取以分析此图像",
+  " · Region": " · 区域",
+  "Select documents first.": "请先选择文档。",
+  "These documents have no visual sources. Older uploads may need to be uploaded again.": "这些文档没有图像来源。旧文件可能需要重新上传。",
+  "Select pages or regions": "选择页面或区域",
+  "{0} of 30 selections · selections are saved as you go": "已选择 {0} / 30 项 · 选择会自动保存",
+  "Select at most 30 pages or regions per request.": "每次请求最多选择 30 个页面或区域。",
+  "Retry": "重试",
+  "of {0}": "共 {0} 页",
+  "Select whole page": "选择整页",
+  "Select whole image": "选择整张图像",
+  "running": "运行中",
+  "complete": "已完成",
+  "error": "错误",
+  "{0}h {1}m {2}s": "{0} 小时 {1} 分 {2} 秒",
+  "{0}m {1}s": "{0} 分 {1} 秒",
+  "{0}s": "{0} 秒",
+  "The extraction reached its 10-minute limit. Try a narrower request or a faster model.": "提取已达到 10 分钟的时间上限。请缩小请求范围或使用更快的模型。",
+  "The expanded document exceeds 100 MB.": "解压后的文档超过 100 MB。",
+  "Workbook exceeds 30,000 populated rows.": "工作簿中有内容的行超过 30,000 行。",
+  "Supported formats: PDF, DOCX, XLSX, XLS, CSV, TXT, PNG, JPEG.": "支持格式：PDF、DOCX、XLSX、XLS、CSV、TXT、PNG、JPEG。",
+  "No readable text found. Scanned PDFs need OCR before uploading.": "未找到可读文本。扫描版 PDF 需在上传前进行 OCR。",
+  "Add your Claude API key in provider settings.": "请在提供商设置中添加 Claude API 密钥。",
+  "Visual source not found.": "未找到图像来源。",
+  "Original document is unavailable. Upload it again.": "原始文档不可用。请重新上传。",
+  "Unknown processing mode.": "未知的处理模式。",
+  "Select at most 30 visual pages or regions per request.": "最多可选择 30 个图像页面或区域。",
+  "Select pages or regions for manual visual inspection.": "请选择要手动分析的页面或区域。",
+  "Visual selection must belong to a selected document.": "图像选区必须属于所选文档。",
+  "Invalid visual region.": "图像区域无效。",
+  "Invalid visual coordinates.": "图像坐标无效。",
+  "Visual region is outside the image.": "所选区域超出图像范围。",
+  "Provide a visual question between 1 and 4,000 characters.": "请输入 1 至 4,000 个字符的图像问题。",
+  "Configure a vision provider and image-capable model in Model providers first.": "请先在「模型提供商」中配置视觉提供商和支持图像的模型。",
+  "Vision returned an invalid or oversized response. Try a narrower question.": "视觉模型返回的响应无效或过大。请缩小问题范围。",
+  "Vision did not return valid structured observations. Try again or choose another image-capable model.": "视觉模型未返回有效的结构化观察结果。请重试或选择另一个支持图像的模型。",
+  "Upload and select at least one document first.": "请先上传并选择至少一份文档。",
+  "Run stopped by you.": "你已停止运行。",
+  "Document not selected.": "未选择此文档。",
+  "Visual discovery is disabled in this mode.": "此模式已禁用图像发现。",
+  "Additional visual inspection is disabled in this mode.": "此模式已禁用进一步的图像分析。",
+  "Visual inspection limit reached (30 per run). Narrow the request.": "已达到图像分析上限（每次运行 30 次）。请缩小请求范围。",
+  "Unknown tool.": "未知的工具。",
+  "Run not found": "未找到运行记录",
+  "Original PDF is not available.": "原始 PDF 不可用。",
+  "Use an HTTP or HTTPS server URL.": "请使用 HTTP 或 HTTPS 服务器 URL。",
+  "Not found": "未找到",
+  "Cross-origin request rejected": "跨域请求已被拒绝",
+  "JSON required": "请求必须为 JSON",
+  "Upload limit is 25 MB per document.": "每份文档的上传大小上限为 25 MB。",
+  "Could not read the table file. Check the file format and contents.": "无法读取表格文件。请检查文件格式和内容。",
+  "Enter a workspace name.": "请输入工作区名称。",
+  "Stop active extractions in this workspace first.": "请先停止此工作区中正在运行的提取。",
+  "Enter a session title.": "请输入会话标题。",
+  "Stop this session’s extraction first.": "请先停止此会话中的提取。",
+  "PDF document not found.": "未找到 PDF 文档。",
+  "Source passage not found.": "未找到源文档片段。",
+  "Unlock this PDF before uploading it.": "请先解锁此 PDF，再上传。",
+  "Upload limit is 25 MB.": "上传大小上限为 25 MB。",
+  "This PDF does not match the indexed document. Choose the original file used for this extraction.": "此 PDF 与已索引的文档不符。请选择提取时使用的原始文件。",
+  "Two documents are already processing. Wait for one to finish.": "已有两份文档正在处理。请等待其中一份处理完成。",
+  "Describe the data to extract.": "请描述要提取的数据。",
+  "This session already has a running extraction.": "此会话已有正在运行的提取。",
+  "Configure a vision provider in Model providers before manual inspection.": "请先在「模型提供商」中配置视觉提供商，再进行手动分析。",
+  "Confirm sending document information to remote providers.": "请确认允许将文档信息发送给远程提供商。",
+  "Workspace not found.": "未找到工作区。",
+  "Session not found.": "未找到会话。",
+  "Select at least one document.": "请至少选择一份文档。",
+  "All selected documents must belong to this workspace.": "所有所选文档必须属于此工作区。",
+  "Columns must be a nonempty list of strings.": "列必须为非空字符串列表。",
+  "Rows must be a list.": "行必须为列表。",
+  "Each row must be an object.": "每行必须是一个对象。",
+  "Each row must match the columns.": "每行的单元格必须和列一一对应。",
+  "Cell values must be scalar values or null.": "单元格值必须为标量或 null。",
+  "Provide one cell_references array for each cell, in column order.": "请按列顺序为每个单元格提供一个 cell_references 数组。",
+  "Cell citations must refer to passages you have read.": "单元格引用必须指向已读取的片段。",
+  "Every non-null cell must cite its own supporting source references.": "每个非 null 单元格都必须标注支持其值的来源。",
+  "The server restarted before this run finished.": "服务器在本次运行完成前重启。",
+  "Pinned must be true or false.": "置顶状态必须为 true 或 false。",
+  "Document not found in this workspace.": "在此工作区中未找到文档。",
+  "Unknown item type.": "未知的项目类型。",
+  "Enter a name.": "请输入名称。",
+  "Unknown action.": "未知的操作。",
+  "Unknown provider.": "未知的提供商。",
+  "Provider fields must be text.": "提供商字段必须为文本。",
+  "API key must be text.": "API 密钥必须为文本。",
+  "Unknown API format.": "未知的 API 格式。",
+  "Provider name and model are required.": "必须填写提供商名称和模型。",
+  "Use an http:// or https:// base URL without credentials, query, or fragment.": "请使用不含凭据、查询参数或片段的 http:// 或 https:// 基础 URL。",
+  "OCR enabled must be true or false.": "OCR 启用状态必须为 true 或 false。",
+  "Use OCR language codes separated by +, for example eng+rus.": "请使用 + 分隔 OCR 语言代码，例如 eng+chi_sim。",
+  "Unknown vision provider.": "未知的视觉提供商。",
+  "Vision model must be text.": "视觉模型名称必须为文本。",
+  "Enter an image-capable vision model name.": "请输入支持图像的视觉模型名称。",
+  "Enter an API key again to fetch models from a changed base URL.": "基础 URL 已更改。请重新输入 API 密钥以获取模型列表。",
+  "The provider returned an invalid model list.": "提供商返回的模型列表无效。",
+  "The provider returned an invalid model-list page.": "提供商返回的模型列表分页无效。",
+  "The provider model list is too large. Enter a model name manually.": "提供商的模型列表过大。请手动输入模型名称。",
+  "Cannot fetch models: check your API key and account access.": "无法获取模型。请检查 API 密钥和账户权限。",
+  "This endpoint does not support model discovery. Check the base URL or enter a model manually.": "此端点不支持自动获取模型列表。请检查基础 URL 或手动输入模型。",
+  "Cannot reach the provider. Check the base URL and connection, or enter a model manually.": "无法连接提供商。请检查基础 URL 和连接，或手动输入模型。",
+  "The provider returned an invalid model list. Enter a model manually.": "提供商返回的模型列表无效。请手动输入模型。",
+  "Tesseract is not installed. Install Tesseract and language packs, then restart the server.": "请安装 Tesseract 和语言包，然后重启服务器。",
+  "Missing OCR language packs.": "缺少 OCR 语言包。",
+  "Local Tesseract OCR is ready.": "本地 Tesseract OCR 已就绪。",
+  "Tesseract could not start. Check its installation and language packs.": "无法启动 Tesseract。请检查其安装和语言包。",
+  "OCR languages must be language codes separated by + (for example eng+rus).": "请使用 + 分隔 OCR 语言代码，例如 eng+chi_sim。",
+  "OCR timed out on this image (90 seconds).": "在此图像上运行 OCR 超时（90 秒）。",
+  "OCR failed. Check Tesseract and the selected language packs.": "OCR 失败。请检查 Tesseract 和所选语言包。",
+  "OCR is disabled in document settings.": "文档设置中已禁用 OCR。",
+  "OCR found no text; visual inspection is available.": "OCR 未识别到文本，仍可进行图像分析。",
+  "unsupported embedded image; export this DOCX as PDF to inspect it.": "不支持此嵌入图像。请将 DOCX 导出为 PDF 后查看。",
+  "An externally linked image was not fetched. Embed it in the DOCX first.": "未获取外部链接图像。请先将其嵌入 DOCX。",
+  "Native Word charts/SmartArt may not include a readable preview. Export as PDF to inspect their complete appearance.": "Word 原生图表或 SmartArt 可能没有可读的预览。请导出为 PDF 以查看完整外观。",
+  "No readable content found. For unsupported Word drawings, export as PDF.": "未找到可读内容。对于不支持的 Word 绘图，请导出为 PDF。",
+  "Page is outside this PDF.": "页码超出此 PDF 的范围。",
+  "Image exceeds 25 megapixels.": "图像超过 2,500 万像素。",
+  "Image has no color space.": "图像缺少色彩空间。",
+  "Unknown output mode.": "未知的输出模式。",
+  "Set up an output table first.": "请先设置输出表格。",
+  "Each template row must match the columns.": "模板中每行的单元格必须和列一一对应。",
+  "Keep the template column names and order exactly as provided.": "请保留模板的列名及列顺序。",
+  "Strict mode allows only the template columns.": "严格模式仅允许使用模板中的列。",
+  "Every output column needs a name.": "输出表格的每一列都需要名称。",
+  "Every output column needs a distinct name.": "输出表格的列名不能重复。",
+  "Keep all predefined template rows in their original order.": "请按原有顺序保留所有预定义行。",
+  "Strict mode requires exactly the predefined template rows.": "严格模式要求使用模板中的预定义行。",
+  "Table imports are limited to 2 MB.": "导入表格的大小上限为 2 MB。",
+  "Choose a CSV or XLSX file.": "请选择 CSV 或 XLSX 文件。",
+  "The expanded workbook exceeds 20 MB.": "解压后的工作簿超过 20 MB。",
+  "The workbook has no worksheets.": "此工作簿没有工作表。",
+  "The file does not contain a table.": "此文件没有表格。",
+  "Processing mode": "处理模式",
+  "Auto · OCR and model-directed visual inspection": "自动 · OCR 和模型引导的图像分析",
+  "Text only · native text and OCR; no visual interpretations": "仅文本 · 使用原始文本和 OCR，跳过图像解读",
+  "Inspecting selected visual": "正在分析所选图像",
+  "Retrieved source passages": "已检索源文档片段",
+  "Agent working": "代理正在处理",
+  "Searched documents": "已搜索文档",
+  "Read source document": "已读取源文档",
+  "Inspecting visual source": "正在分析图像来源",
+  "Visual evidence ready": "图像证据已就绪",
+  "Extraction complete": "提取已完成",
+  "Tool needs correction": "工具需要修正",
+  "Queued for local processing": "正在排队等待本地处理",
+  "Extracting native text and locating visual sources": "正在提取原始文本并查找图像来源",
+  "Visual source available for inspection. ": "图像来源可供分析。 "
+}));
+
 const languagePreference = 'doctodata:language';
+const messageCatalogs = new Map([
+    ['en', new Map()],
+    ['ru', russianMessages],
+    ['zh-Hans', chineseMessages],
+]);
+
+function supportedLanguage(value) {
+    return messageCatalogs.has(value) ? value : 'ru';
+}
 
 function savedLanguage() {
-    try { return localStorage.getItem(languagePreference) === 'en' ? 'en' : 'ru'; }
+    try { return supportedLanguage(localStorage.getItem(languagePreference)); }
     catch { return 'ru'; }
 }
 
 let language = savedLanguage();
 
 function t(message, ...values) {
-    const translation = language === 'ru' ? russianMessages.get(message) ?? message : message;
+    const translation = messageCatalogs.get(language).get(message) ?? message;
     return values.length ? translation.replace(/\{(\d+)\}/g, (match, index) => values[index] ?? match) : translation;
 }
 
@@ -576,14 +1142,14 @@ const staticTranslations = [];
     const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
         const node = walker.currentNode, original = node.nodeValue, key = original.trim();
-        if (russianMessages.has(key)) {
+        if (russianMessages.has(key) || chineseMessages.has(key)) {
             staticTranslations.push(() => { node.nodeValue = original.replace(key, () => t(key)); });
         }
     }
     for (const element of document.querySelectorAll('[aria-label], [title], [placeholder]')) {
         for (const attribute of ['aria-label', 'title', 'placeholder']) {
             const key = element.getAttribute(attribute);
-            if (russianMessages.has(key)) {
+            if (russianMessages.has(key) || chineseMessages.has(key)) {
                 staticTranslations.push(() => element.setAttribute(attribute, t(key)));
             }
         }
@@ -597,7 +1163,7 @@ function applyLanguage() {
 }
 
 document.querySelector('#language-select').onchange = event => {
-    language = event.target.value === 'en' ? 'en' : 'ru';
+    language = supportedLanguage(event.target.value);
     try { localStorage.setItem(languagePreference, language); } catch {}
     applyLanguage();
     document.dispatchEvent(new Event('app-language-change'));
@@ -605,88 +1171,96 @@ document.querySelector('#language-select').onchange = event => {
 
 applyLanguage();
 
+function localized(russian, chinese) {
+    return language === 'zh-Hans' ? chinese : russian;
+}
+
 function sourceLocation(location) {
-    if (language !== 'ru' || !location) return location;
+    if (language === 'en' || !location) return location;
     const worksheet = location.match(/^(.*) · row (\d+)$/);
-    if (worksheet) return worksheet[1] + ' · строка ' + worksheet[2];
+    if (worksheet) return worksheet[1] + t(' · row {0}', worksheet[2]);
     const parts = location.split(' · ');
-    const labels = {Page: 'Страница', Paragraph: 'Абзац', Image: 'Изображение'};
+    const labels = {
+        Page: localized('Страница $2', '第 $2 页'),
+        Paragraph: localized('Абзац $2', '第 $2 段'),
+        Image: localized('Изображение $2', '图像 $2'),
+    };
     return parts.map((part, index) => {
         // Preserve Excel sheet names and DOCX part names.
         if (index === 0 && /^Paragraph \d+$/.test(parts[1] || '')) return part;
-        if (part === 'Text') return 'Текст';
-        if (part === 'selected region') return 'выбранная область';
-        if (part === 'visual interpretation') return 'анализ изображения';
-        return part.replace(/^(Page|Paragraph|Image) (\d+)$/, (_, label, number) =>
-            labels[label] + ' ' + number
-        ).replace(/^Table (\d+), row (\d+)$/, 'Таблица $1, строка $2');
+        if (part === 'Text') return t('Text');
+        if (part === 'selected region') return localized('выбранная область', '所选区域');
+        if (part === 'visual interpretation') return localized('анализ изображения', '图像解读');
+        const numbered = part.match(/^(Page|Paragraph|Image) (\d+)$/);
+        if (numbered) return labels[numbered[1]].replace('$2', numbered[2]);
+        return part.replace(/^Table (\d+), row (\d+)$/, localized('Таблица $1, строка $2', '表格 $1，第 $2 行'));
     }).join(' · ');
 }
 
 const diagnosticPatterns = [
-    [/^(.+) returned HTTP (\d+)\. Check your model, API key, and account access\.$/, '$1 вернул HTTP $2. Проверьте модель, ключ API и права доступа.'],
-    [/^Cannot connect to (.+)\. Check that the provider is running and reachable\.$/, 'Не удалось подключиться к $1. Проверьте, что провайдер запущен и доступен.'],
-    [/^(.+) must be a positive number of seconds\.$/, '$1 должен содержать положительное число секунд.'],
-    [/^Cannot fetch models \(HTTP (\d+)\)\. Try again or enter a model manually\.$/, 'Не удалось загрузить список моделей (HTTP $1). Повторите попытку или введите модель вручную.'],
-    [/^Document exceeds (\d+) visual sources\.$/, 'В документе больше $1 изображений.'],
-    [/^PDF exceeds (\d+) pages\. Split it into smaller files\.$/, 'В PDF больше $1 страниц. Разделите его на несколько файлов.'],
-    [/^The extraction reached its (\d+)-iteration limit\. Install and select a stronger tool-capable model, such as qwen2\.5:7b \(ollama pull qwen2\.5:7b\), or try a narrower request\.$/, 'Достигнут лимит итераций извлечения ($1). Уточните запрос или выберите более мощную модель с поддержкой инструментов, например qwen2.5:7b (ollama pull qwen2.5:7b).'],
-    [/^Enter between 1 and (\d+) column headers\.$/, 'Укажите от 1 до $1 заголовков столбцов.'],
-    [/^Enter a name of up to (\d+) characters for every column\.$/, 'Укажите названия столбцов длиной до $1 символов.'],
-    [/^Use up to (\d+) predefined rows\.$/, 'Число заранее заданных строк не должно превышать $1.'],
-    [/^Fixed cells must contain text up to (\d+) characters\.$/, 'Фиксированные значения должны быть текстом длиной до $1 символов.'],
-    [/^Import up to (\d+) rows and (\d+) columns\.$/, 'Ограничение импорта: до $1 строк и $2 столбцов.'],
-    [/^Imported cells may contain up to (\d+) characters\.$/, 'В импортируемой ячейке может быть до $1 символов.'],
-    [/^Copy the fixed template value at row (\d+), column (\d+) exactly and use an empty citation list\.$/, 'Скопируйте фиксированное значение из строки $1, столбца $2 без изменений и оставьте список источников пустым.'],
-    [/^Missing OCR language packs: (.+)$/, 'Отсутствуют языковые пакеты OCR: $1'],
+    [/^(.+) returned HTTP (\d+)\. Check your model, API key, and account access\.$/, '$1 вернул HTTP $2. Проверьте модель, ключ API и права доступа.', '$1 返回 HTTP $2。请检查模型、API 密钥和账户权限。'],
+    [/^Cannot connect to (.+)\. Check that the provider is running and reachable\.$/, 'Не удалось подключиться к $1. Проверьте, что провайдер запущен и доступен.', '无法连接到 $1。请检查提供商是否正在运行且可连接。'],
+    [/^(.+) must be a positive number of seconds\.$/, '$1 должен содержать положительное число секунд.', '$1 必须是大于零的秒数。'],
+    [/^Cannot fetch models \(HTTP (\d+)\)\. Try again or enter a model manually\.$/, 'Не удалось загрузить список моделей (HTTP $1). Повторите попытку или введите модель вручную.', '无法获取模型列表（HTTP $1）。请重试或手动输入模型。'],
+    [/^Document exceeds (\d+) visual sources\.$/, 'В документе больше $1 изображений.', '文档包含超过 $1 个图像来源。'],
+    [/^PDF exceeds (\d+) pages\. Split it into smaller files\.$/, 'В PDF больше $1 страниц. Разделите его на несколько файлов.', 'PDF 超过 $1 页。请拆分成较小的文件。'],
+    [/^The extraction reached its (\d+)-iteration limit\. Install and select a stronger tool-capable model, such as qwen2\.5:7b \(ollama pull qwen2\.5:7b\), or try a narrower request\.$/, 'Достигнут лимит итераций извлечения ($1). Уточните запрос или выберите более мощную модель с поддержкой инструментов, например qwen2.5:7b (ollama pull qwen2.5:7b).', '提取已达到 $1 次迭代的上限。请安装并选择更强的、支持工具调用的模型，例如 qwen2.5:7b（ollama pull qwen2.5:7b），或缩小请求范围。'],
+    [/^Enter between 1 and (\d+) column headers\.$/, 'Укажите от 1 до $1 заголовков столбцов.', '请输入 1 至 $1 个列标题。'],
+    [/^Enter a name of up to (\d+) characters for every column\.$/, 'Укажите названия столбцов длиной до $1 символов.', '每列的名称不得超过 $1 个字符。'],
+    [/^Use up to (\d+) predefined rows\.$/, 'Число заранее заданных строк не должно превышать $1.', '最多可使用 $1 个预定义行。'],
+    [/^Fixed cells must contain text up to (\d+) characters\.$/, 'Фиксированные значения должны быть текстом длиной до $1 символов.', '固定单元格的文本不得超过 $1 个字符。'],
+    [/^Import up to (\d+) rows and (\d+) columns\.$/, 'Ограничение импорта: до $1 строк и $2 столбцов.', '最多可导入 $1 行和 $2 列。'],
+    [/^Imported cells may contain up to (\d+) characters\.$/, 'В импортируемой ячейке может быть до $1 символов.', '导入的单元格不得超过 $1 个字符。'],
+    [/^Copy the fixed template value at row (\d+), column (\d+) exactly and use an empty citation list\.$/, 'Скопируйте фиксированное значение из строки $1, столбца $2 без изменений и оставьте список источников пустым.', '请原样复制第 $1 行第 $2 列的固定模板值，并使用空引用列表。'],
+    [/^Missing OCR language packs: (.+)$/, 'Отсутствуют языковые пакеты OCR: $1', '缺少 OCR 语言包：$1'],
 ];
 
 function diagnosticText(message) {
-    if (language !== 'ru' || !message) return message;
-    if (russianMessages.has(message)) return t(message);
+    if (language === 'en' || !message) return message;
+    if (messageCatalogs.get(language).has(message)) return t(message);
     const pageError = message.match(/^Page (\d+): (.+)$/);
-    if (pageError) return `Страница ${pageError[1]}: ${diagnosticText(pageError[2])}`;
+    if (pageError) return localized(`Страница ${pageError[1]}: `, `第 ${pageError[1]} 页：`) + diagnosticText(pageError[2]);
     const unsupportedDeepSeek = message.match(/^(.+) does not accept images on DeepSeek\. Choose deepseek-flash for image transcription\.$/);
     if (unsupportedDeepSeek) return t('{0} does not accept images on DeepSeek. Choose deepseek-flash for image transcription.', unsupportedDeepSeek[1]);
-    for (const [pattern, replacement] of diagnosticPatterns) {
-        if (pattern.test(message)) return message.replace(pattern, replacement);
+    for (const [pattern, russian, chinese] of diagnosticPatterns) {
+        if (pattern.test(message)) return message.replace(pattern, localized(russian, chinese));
     }
     return message;
 }
 
 function processingWarning(message) {
     const separator = message.indexOf(': ');
-    if (separator < 0 || language !== 'ru') return diagnosticText(message);
+    if (separator < 0 || language === 'en') return diagnosticText(message);
     const location = message.slice(0, separator);
     const detail = message.slice(separator + 2);
     const translated = diagnosticText(detail);
-    return translated === detail ? diagnosticText(message) : sourceLocation(location) + ': ' + translated;
+    return translated === detail ? diagnosticText(message) : sourceLocation(location) + localized(': ', '：') + translated;
 }
 
 function uploadProgress(detail) {
-    if (language !== 'ru') return detail;
+    if (language === 'en') return detail;
     return t(detail)
-        .replace(/^Reading Page (\d+) of (\d+)$/, 'Читаем страницу $1 из $2')
-        .replace(/^Reading (.+)$/, (_, location) => 'Читаем: ' + sourceLocation(location))
+        .replace(/^Reading Page (\d+) of (\d+)$/, localized('Читаем страницу $1 из $2', '正在读取第 $1 页，共 $2 页'))
+        .replace(/^Reading (.+)$/, (_, location) => localized('Читаем: ', '正在读取：') + sourceLocation(location))
         .replace(/^OCR · (.+)$/, (_, location) => 'OCR · ' + sourceLocation(location))
-        .replace(/^(\d+) passages · (\d+) visual sources$/, 'Фрагментов: $1 · изображений: $2');
+        .replace(/^(\d+) passages · (\d+) visual sources$/, localized('Фрагментов: $1 · изображений: $2', '$1 个片段 · $2 个图像来源'));
 }
 
 function activityDetail({title, detail}) {
-    if (language !== 'ru') return detail;
+    if (language === 'en') return detail;
     switch (title) {
         case 'Processing mode':
-            return t(detail).replace(/^Manual visuals · (\d+) selected pages or regions$/, 'Ручной выбор изображений · выбрано страниц или областей: $1');
+            return t(detail).replace(/^Manual visuals · (\d+) selected pages or regions$/, localized('Ручной выбор изображений · выбрано страниц или областей: $1', '手动选择图像 · 已选择 $1 个页面或区域'));
         case 'Agent working':
-            return detail.replace(/^Iteration (\d+) · /, 'Итерация $1 · ');
+            return detail.replace(/^Iteration (\d+) · /, localized('Итерация $1 · ', '第 $1 次迭代 · '));
         case 'Retrieved source passages':
-            return detail.replace(/^(\d+) passages across (\d+) selected documents · local lexical RAG$/, 'Фрагментов: $1 · документов: $2 · локальный лексический RAG');
+            return detail.replace(/^(\d+) passages across (\d+) selected documents · local lexical RAG$/, localized('Фрагментов: $1 · документов: $2 · локальный лексический RAG', '$2 份所选文档中的 $1 个片段 · 本地关键词 RAG'));
         case 'Read source document':
-            return detail.replace(/ · chunks (\d+–\d+)$/, ' · фрагменты $1');
+            return detail.replace(/ · chunks (\d+–\d+)$/, localized(' · фрагменты $1', ' · 第 $1 个片段'));
         case 'Answer complete':
-            return detail.replace(/^(\d+) passages consulted$/, 'Просмотрено фрагментов: $1');
+            return detail.replace(/^(\d+) passages consulted$/, localized('Просмотрено фрагментов: $1', '已查阅 $1 个片段'));
         case 'Extraction complete':
-            return detail.replace(/^(\d+) rows · (\d+) source references$/, 'Строк: $1 · ссылок на источники: $2');
+            return detail.replace(/^(\d+) rows · (\d+) source references$/, localized('Строк: $1 · ссылок на источники: $2', '$1 行 · $2 条来源引用'));
         case 'Visual evidence ready':
             return sourceLocation(detail);
         case 'Tool needs correction':
