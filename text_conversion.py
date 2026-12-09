@@ -12,6 +12,10 @@ import time
 import zipfile
 
 from docx import Document
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
+from latex2mathml.converter import convert as latex_to_mathml
+from mathml2omml import convert as mathml_to_omml
 import pymupdf
 
 import extraction_models
@@ -30,6 +34,12 @@ OUTPUT_TYPES = {
 }
 LANGUAGE_PATTERN = re.compile(r'[A-Za-z0-9_/]+(?:\+[A-Za-z0-9_/]+)*')
 TABLE_SEPARATOR = re.compile(r'\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?')
+WORD_FORMULA = re.compile(
+    r'(?<![\\$])\$\$(?!\$)(?P<display>[\s\S]+?)(?<![\\$])\$\$(?!\$)'
+    r'|(?<![\\$])\$(?![\s$])(?P<inline>(?:\\[^\r\n]|[^\\$\r\n])+?)(?<!\s)\$(?![\d$])'
+)
+WORD_LINE_TOKEN = re.compile(WORD_FORMULA.pattern + r'|\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]')
+WORD_TABLE_TOKEN = re.compile(WORD_FORMULA.pattern + r'|(?<!\\)\|')
 MAX_PAGES = 1000
 MAX_OUTPUT = 100 * 1024 * 1024
 
@@ -123,7 +133,8 @@ def classic_page(image, folder, languages, searchable, *, text_only=False, check
     return result.stdout
 
 
-def model_page(image, config, profile, provider_call, structured, native_prompt, disable_thinking):
+def model_page(image, config, profile, provider_call, structured, native_prompt, disable_thinking,
+               *, word_equations=False):
     instruction = native_prompt
     if instruction is None:
         instruction = (
@@ -136,6 +147,8 @@ def model_page(image, config, profile, provider_call, structured, native_prompt,
             'Use Markdown headings and pipe tables where the page has them.'
             if structured else 'Use plain text with line breaks.'
         )
+        if word_equations:
+            instruction += ' Write formulas in LaTeX, using $...$ inline and $$...$$ for display equations.'
     encoded = base64.b64encode(image).decode('ascii')
     if profile['protocol'] == 'ollama':
         message = dict(role='user', content=instruction, images=[encoded])
@@ -193,35 +206,98 @@ def add_searchable_page(output, original, index, ocr_pdf, preserve_page):
                 page.show_pdf_page(page.rect, recognized, 0, keep_proportion=False)
 
 
+def word_lines(text):
+    """Split Markdown lines while keeping multiline equations together."""
+    start = 0
+    for token in WORD_LINE_TOKEN.finditer(text):
+        if token.lastgroup is None:
+            yield text[start:token.start()]
+            start = token.end()
+    if start < len(text):
+        yield text[start:]
+
+
+def word_equation(latex, *, display):
+    latex = latex.strip()
+    if not latex or len(latex) > 16000:
+        return None
+    try:
+        mathml = latex_to_mathml(latex, display='block' if display else 'inline')
+        # The converter emits numeric references and can also emit raw ampersands.
+        mathml = re.sub(r'&(?!#(?:x[0-9a-fA-F]+|[0-9]+);|(?:amp|lt|gt|quot|apos);)', '&amp;', mathml)
+        omml = mathml_to_omml(mathml)
+        wrapper = parse_xml(f'<root {nsdecls("m")}>{omml}</root>')
+        equation = wrapper[0]
+        if equation.tag != qn('m:oMath'):
+            return None
+        # OMML requires a degree element even when the degree is hidden.
+        for radical in equation.iter(qn('m:rad')):
+            if radical.find(qn('m:deg')) is None:
+                properties = OxmlElement('m:radPr')
+                hidden = OxmlElement('m:degHide')
+                hidden.set(qn('m:val'), '1')
+                properties.append(hidden)
+                radical.insert(0, properties)
+                radical.insert(1, OxmlElement('m:deg'))
+        return equation
+    except Exception:
+        # Converter failures are local to the formula. Keep the transcription.
+        return None
+
+
+def add_word_text(paragraph, text, *, equations, bold=False):
+    end = 0
+    if equations:
+        for match in WORD_FORMULA.finditer(text):
+            is_display = match.lastgroup == 'display'
+            equation = word_equation(match[match.lastgroup], display=is_display)
+            if equation is None:
+                continue
+            if match.start() > end:
+                paragraph.add_run(text[end:match.start()]).bold = True if bold else None
+            if is_display and text.strip() == match[0]:
+                display = OxmlElement('m:oMathPara')
+                display.append(equation)
+                equation = display
+            paragraph._p.append(equation)
+            end = match.end()
+    if end < len(text):
+        paragraph.add_run(text[end:]).bold = True if bold else None
+
+
 def word_output(pages, structured):
     document = Document()
+    compatibility = document.settings.element.xpath('w:compat/w:compatSetting[@w:name="compatibilityMode"]')
+    if compatibility:
+        compatibility[0].set(qn('w:val'), '15')
     for page_number, text in enumerate(pages):
         if page_number:
             document.add_page_break()
-        lines = text.splitlines()
+        lines = list(word_lines(text)) if structured else text.splitlines()
         index = 0
         while index < len(lines):
             line = lines[index]
-            heading = re.fullmatch(r'(#{1,6}) (.*)', line) if structured else None
-            if structured and '|' in line and index + 1 < len(lines) and TABLE_SEPARATOR.fullmatch(lines[index + 1]):
-                headers = table_cells(line)
+            heading = re.fullmatch(r'(#{1,6}) (.*)', line, re.S) if structured else None
+            headers = table_cells(line) if structured else []
+            if headers and index + 1 < len(lines) and TABLE_SEPARATOR.fullmatch(lines[index + 1]):
                 table = document.add_table(rows=1, cols=len(headers))
                 table.style = 'Table Grid'
                 for cell, value in zip(table.rows[0].cells, headers):
-                    cell.paragraphs[0].add_run(value).bold = True
+                    add_word_text(cell.paragraphs[0], value, equations=True, bold=True)
                 index += 2
-                while index < len(lines) and '|' in lines[index]:
+                while index < len(lines):
                     values = table_cells(lines[index])
                     if len(values) != len(headers):
                         break
                     for cell, value in zip(table.add_row().cells, values):
-                        cell.text = value
+                        add_word_text(cell.paragraphs[0], value, equations=True)
                     index += 1
                 continue
             if heading:
-                document.add_heading(heading[2], level=len(heading[1]))
+                paragraph = document.add_heading(level=len(heading[1]))
+                add_word_text(paragraph, heading[2], equations=True)
             else:
-                document.add_paragraph(line)
+                add_word_text(document.add_paragraph(), line, equations=structured)
             index += 1
     stream = io.BytesIO()
     document.save(stream)
@@ -229,7 +305,17 @@ def word_output(pages, structured):
 
 
 def table_cells(line):
-    return [cell.strip().replace(r'\|', '|') for cell in re.split(r'(?<!\\)\|', line.strip().strip('|'))]
+    line = line.strip()
+    pipes = [token.start() for token in WORD_TABLE_TOKEN.finditer(line) if token.lastgroup is None]
+    if not pipes:
+        return []
+    start = 0
+    cells = []
+    for stop in [*pipes, len(line)]:
+        if stop != 0 and start < len(line):
+            cells.append(line[start:stop].strip().replace(r'\|', '|'))
+        start = stop + 1
+    return cells
 
 
 def transcribe(pdf, output, options, provider_call, progress, folder, check_cancelled):
@@ -267,7 +353,8 @@ def transcribe(pdf, output, options, provider_call, progress, folder, check_canc
         preserve_page = image is None
         if model:
             try:
-                text = model_page(image, config, profile, provider_call, structured, native_prompt, ocr_version == 3)
+                text = model_page(image, config, profile, provider_call, structured, native_prompt, ocr_version == 3,
+                                  word_equations=output_format == 'docx')
             except ValueError as error:
                 raise ValueError(f'Page {index + 1}: {error}') from error
             if native_prompt is not None:
